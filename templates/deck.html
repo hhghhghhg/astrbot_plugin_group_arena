@@ -1,0 +1,267 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Deck</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0a1018;
+      --panel: rgba(10, 16, 26, 0.86);
+      --line: rgba(112, 166, 255, 0.2);
+      --text: #eef5ff;
+      --muted: #9fabc0;
+      --cyan: #79e3ff;
+      --gold: #f3c56d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 30px;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #08111c, #111b2c);
+      background-size: cover;
+      color: var(--text);
+      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    }
+    .shell {
+      width: 900px;
+      margin: 0 auto;
+      border-radius: 32px;
+      overflow: hidden;
+      border: 1px solid rgba(121,227,255,.18);
+      background: linear-gradient(180deg, rgba(8,14,22,.95), rgba(8,14,22,.82));
+      box-shadow: 0 28px 88px rgba(0,0,0,.52);
+    }
+    .topbar {
+      padding: 26px 30px 20px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+    .eyebrow { color: var(--cyan); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 8px 0 0; font-size: 36px; line-height: 1.08; }
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 12px;
+      padding: 18px 30px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+    .chip {
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.028));
+      border: 1px solid rgba(122,230,255,.12);
+      padding: 12px 14px;
+      min-height: 72px;
+    }
+    .chip span { color: var(--muted); font-size: 13px; }
+    .chip b { display: block; margin-top: 8px; font-size: 22px; color: #fff3cf; }
+    .section {
+      padding: 20px 30px 28px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+    .section:last-child { border-bottom: 0; }
+    .section h2 {
+      margin: 0 0 14px;
+      font-size: 18px;
+      color: #dfe8ff;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .card {
+      border-radius: 22px;
+      border: 1px solid rgba(121,227,255,.18);
+      background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.025));
+      padding: 14px;
+      min-height: 244px;
+    }
+    .card-head {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .avatar {
+      width: 72px;
+      height: 72px;
+      border-radius: 18px;
+      object-fit: cover;
+      border: 1px solid rgba(121,227,255,.28);
+      flex: 0 0 auto;
+    }
+    .name {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.2;
+      margin: 0;
+      word-break: break-all;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 6px;
+      line-height: 1.45;
+    }
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .tag {
+      max-width: 120px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border-radius: 999px;
+      padding: 5px 9px;
+      font-size: 12px;
+      background: rgba(121,227,255,.08);
+      border: 1px solid rgba(121,227,255,.22);
+      color: var(--cyan);
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .equip-list, .log-list {
+      display: grid;
+      gap: 10px;
+    }
+    .equip {
+      border-radius: 18px;
+      padding: 14px 16px;
+      border: 1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.03);
+    }
+    .equip b { display: block; font-size: 17px; line-height: 1.25; margin-bottom: 6px; }
+    .equip small { color: var(--muted); display: block; line-height: 1.55; }
+    .detail {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 18px;
+    }
+    .detail-side {
+      border-radius: 24px;
+      border: 1px solid rgba(121,227,255,.18);
+      background: rgba(255,255,255,.035);
+      padding: 18px;
+    }
+    .detail-side .avatar {
+      width: 100%;
+      height: 260px;
+      border-radius: 22px;
+      margin-bottom: 14px;
+    }
+    .empty {
+      color: var(--muted);
+      font-size: 15px;
+      padding: 18px 0;
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script>
+    window.__ARENA_DATA__ = null;
+    const data = window.__ARENA_DATA__ || {};
+    if (data.background) {
+      document.body.style.backgroundImage = `linear-gradient(135deg, rgba(4,9,18,.78), rgba(7,13,20,.92)), url(${data.background})`;
+    }
+    const esc = (value) => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
+    const avatarOf = (item) => item.avatar || data.default_avatar || "";
+    const chip = (label, value) => `<div class="chip"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;
+    const card = (item) => `
+      <article class="card">
+        <div class="card-head">
+          <img class="avatar" src="${avatarOf(item)}" alt="">
+          <div>
+            <h3 class="name">${esc(item.name || "")}</h3>
+            <div class="meta">序号 #${esc(item.display_no || "-")} · ${esc(item.rarity || "")} · ${esc(item.job || "")}</div>
+            <div class="meta">${esc(item.passive || "")}</div>
+          </div>
+        </div>
+        <div class="tags">${(item.tags || []).map((tag) => `<span class="tag">${esc(tag)}</span>`).join("")}</div>
+        <div class="stats">
+          <div>HP ${esc(item.hp || 0)}</div>
+          <div>ATK ${esc(item.atk || 0)}</div>
+          <div>DEF ${esc(item.defense || 0)}</div>
+          <div>SPD ${esc(item.speed || 0)}</div>
+        </div>
+      </article>
+    `;
+    const equipment = (item) => `
+      <article class="equip">
+        <b>序号 #${esc(item.display_no || "-")} · ${esc(item.name || "")} · ${esc(item.slot || "")} · ${esc(item.rarity || "")} +${esc(item.level || 0)}</b>
+        <small>${esc(item.main_stat_label || "")} +${esc(item.main_stat_value || 0)}</small>
+        <small>${esc((item.affixes || []).join(" / "))}</small>
+      </article>
+    `;
+    const summary = `
+      <div class="summary">
+        ${chip("金币", data.player?.gold || 0)}
+        ${chip("零件", data.player?.scrap || 0)}
+        ${chip("赛季分", data.player?.season_points || 0)}
+        ${chip("胜场", data.player?.wins || 0)}
+        ${chip("败场", data.player?.losses || 0)}
+        ${chip("连胜", data.player?.streak || 0)}
+      </div>
+    `;
+    const team = (data.team || []).length ? `<section class="section"><h2>当前队伍</h2><div class="grid">${(data.team || []).map(card).join("")}</div></section>` : "";
+    const deck = `<section class="section"><h2>持有卡片</h2><div class="grid">${(data.cards || []).map(card).join("")}</div></section>`;
+    const inventory = (data.inventory || []).length ? `<section class="section"><h2>装备背包</h2><div class="log-list">${(data.inventory || []).map(equipment).join("")}</div></section>` : `<section class="section"><div class="empty">没有装备。</div></section>`;
+    const codexRows = (data.codex?.rows || []).map((row) => `
+      <article class="card">
+        <div class="card-head">
+          <img class="avatar" src="${avatarOf(row)}" alt="">
+          <div>
+            <h3 class="name">${esc(row.name || "")}</h3>
+            <div class="meta">来源 QQ ${esc(row.source_user_id || "")}</div>
+            <div class="meta">已抓到 ${esc(row.count || 0)} 次</div>
+          </div>
+        </div>
+      </article>
+    `).join("");
+    const codex = `<section class="section"><h2>图鉴</h2><div class="grid">${codexRows}</div></section>`;
+    const detail = data.detail ? `
+      <section class="section">
+        <h2>卡详情</h2>
+        <div class="detail">
+          <div class="detail-side">
+            <img class="avatar" src="${avatarOf(data.detail)}" alt="">
+            <h3 class="name">${esc(data.detail.name || "")}</h3>
+            <div class="meta">序号 #${esc(data.detail.display_no || "-")} · ${esc(data.detail.rarity || "")} · ${esc(data.detail.job || "")}</div>
+            <div class="meta">${esc(data.detail.passive_text || "")}</div>
+            <div class="tags">${(data.detail.tags || []).map((tag) => `<span class="tag">${esc(tag)}</span>`).join("")}</div>
+          </div>
+          <div class="log-list">
+            ${equipment({ name: "基础属性", slot: "面板", rarity: "-", level: data.detail.level || 1, main_stat_label: "HP / ATK / DEF / SPD", main_stat_value: `${data.detail.hp || 0} / ${data.detail.atk || 0} / ${data.detail.defense || 0} / ${data.detail.speed || 0}`, affixes: [] })}
+            ${(data.detail.equipped || []).map(equipment).join("")}
+          </div>
+        </div>
+      </section>
+    ` : "";
+    const mode = data.mode || "deck";
+    let body = "";
+    if (mode === "detail") body = detail;
+    else if (mode === "inventory") body = inventory;
+    else if (mode === "codex") body = codex;
+    else body = `${team}${deck}`;
+    document.getElementById("app").innerHTML = `
+      <section class="shell">
+        <div class="topbar">
+          <div class="eyebrow">Group Arena / Panel</div>
+          <h1>${esc(data.title || "面板")}</h1>
+        </div>
+        ${summary}
+        ${body}
+      </section>
+    `;
+  </script>
+</body>
+</html>

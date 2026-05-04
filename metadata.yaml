@@ -1,0 +1,9 @@
+name: astrbot_plugin_group_arena
+display_name: 群友斗兽场
+desc: "抓群友、挑战、抽装备、打世界Boss的群聊卡牌小游戏"
+version: v0.1.0
+author: Codex
+astrbot_version: ">=4.16.0"
+support_platforms:
+  - aiocqhttp
+repo: ""

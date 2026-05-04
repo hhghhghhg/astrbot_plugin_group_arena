@@ -1,0 +1,73 @@
+{
+  "history_days": {
+    "description": "抓群友时读取历史消息的天数",
+    "type": "int",
+    "default": 7,
+    "hint": "建议 3 到 14。"
+  },
+  "min_messages_for_capture": {
+    "description": "进入抓取池所需的最少文本消息数",
+    "type": "int",
+    "default": 3,
+    "hint": "过低会让抓取池太杂。"
+  },
+  "daily_capture_limit": {
+    "description": "每日抓群友次数",
+    "type": "int",
+    "default": 3
+  },
+  "daily_challenge_limit": {
+    "description": "每日挑战次数",
+    "type": "int",
+    "default": 5
+  },
+  "daily_boss_limit": {
+    "description": "每日打 Boss 次数",
+    "type": "int",
+    "default": 2
+  },
+  "daily_explore_limit": {
+    "description": "每日探索次数",
+    "type": "int",
+    "default": 2
+  },
+  "max_card_level": {
+    "description": "卡牌训练等级上限",
+    "type": "int",
+    "default": 30
+  },
+  "draw_cost_single": {
+    "description": "单抽装备金币消耗",
+    "type": "int",
+    "default": 120
+  },
+  "draw_cost_ten": {
+    "description": "十连抽装备金币消耗",
+    "type": "int",
+    "default": 1080
+  },
+  "boss_reset_hour": {
+    "description": "每日重置小时",
+    "type": "int",
+    "default": 4,
+    "hint": "按本地时区计算。"
+  },
+  "season_cycle": {
+    "description": "赛季周期",
+    "type": "string",
+    "default": "monthly",
+    "options": [
+      "monthly"
+    ]
+  },
+  "render_width": {
+    "description": "渲染宽度",
+    "type": "int",
+    "default": 960
+  },
+  "render_scale": {
+    "description": "渲染缩放倍数",
+    "type": "int",
+    "default": 2
+  }
+}

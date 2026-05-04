@@ -1,0 +1,214 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Capture</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1018;
+      --panel: rgba(8, 14, 24, 0.84);
+      --line: rgba(120, 168, 255, 0.28);
+      --text: #eff5ff;
+      --muted: #a6b3c8;
+      --gold: #f3c56d;
+      --cyan: #79e3ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+      background: linear-gradient(135deg, #08101b, #10192a);
+      background-size: cover;
+      color: var(--text);
+      padding: 36px;
+    }
+    .shell {
+      width: 888px;
+      margin: 0 auto;
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      background: linear-gradient(180deg, rgba(8,14,24,.92), rgba(8,14,24,.72));
+      box-shadow: 0 24px 70px rgba(0, 0, 0, .45);
+      overflow: hidden;
+    }
+    .hero {
+      display: grid;
+      grid-template-columns: 356px 1fr;
+      gap: 28px;
+      padding: 34px;
+    }
+    .card {
+      border-radius: 26px;
+      min-height: 610px;
+      padding: 20px;
+      border: 1px solid rgba(121, 227, 255, 0.35);
+      background: linear-gradient(180deg, rgba(16, 24, 40, 0.92), rgba(8, 14, 24, 0.88));
+      position: relative;
+      overflow: hidden;
+    }
+    .card::after {
+      content: "";
+      position: absolute;
+      inset: auto -12% -32% auto;
+      width: 220px;
+      height: 220px;
+      background: radial-gradient(circle, rgba(121,227,255,.24), rgba(121,227,255,0));
+      pointer-events: none;
+    }
+    .badge {
+      display: inline-flex;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(243, 197, 109, .42);
+      color: var(--gold);
+      font-size: 14px;
+      letter-spacing: .04em;
+      background: rgba(243, 197, 109, .08);
+    }
+    .avatar {
+      width: 236px;
+      height: 236px;
+      margin: 28px auto 18px;
+      border-radius: 24px;
+      object-fit: cover;
+      display: block;
+      border: 1px solid rgba(121, 227, 255, .35);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, .35);
+    }
+    .name {
+      text-align: center;
+      font-size: 30px;
+      font-weight: 700;
+      line-height: 1.2;
+      margin: 0;
+      word-break: break-all;
+    }
+    .meta {
+      text-align: center;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 15px;
+    }
+    .tags {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 18px;
+    }
+    .tag {
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(121, 227, 255, .08);
+      border: 1px solid rgba(121, 227, 255, .28);
+      color: var(--cyan);
+      font-size: 13px;
+      max-width: 110px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .stats {
+      margin-top: 24px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    .stat {
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 18px;
+      padding: 12px 14px;
+      background: rgba(255,255,255,.03);
+    }
+    .stat b { display: block; font-size: 24px; margin-top: 6px; }
+    .eyebrow {
+      color: var(--cyan);
+      font-size: 14px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+    .headline {
+      font-size: 46px;
+      line-height: 1.04;
+      font-weight: 800;
+      margin: 0 0 18px;
+    }
+    .copy {
+      color: var(--muted);
+      font-size: 18px;
+      line-height: 1.75;
+      margin: 0 0 26px;
+    }
+    .panel {
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 22px;
+      padding: 20px 22px;
+      background: rgba(255,255,255,.03);
+      margin-bottom: 16px;
+    }
+    .panel h3 {
+      margin: 0 0 10px;
+      font-size: 18px;
+    }
+    .passive {
+      color: #dfe6f7;
+      font-size: 17px;
+      line-height: 1.7;
+      margin: 0;
+    }
+    .pool {
+      color: var(--muted);
+      font-size: 15px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script>
+    window.__ARENA_DATA__ = null;
+    const data = window.__ARENA_DATA__ || {};
+    const esc = (value) => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
+    const tags = (data.card?.tags || []).map((tag) => `<span class="tag">${esc(tag)}</span>`).join("");
+    const stat = (label, value) => `<div class="stat"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;
+    if (data.background) {
+      document.body.style.backgroundImage = `linear-gradient(135deg, rgba(4,9,18,.78), rgba(7,13,20,.92)), url(${data.background})`;
+    }
+    document.getElementById("app").innerHTML = `
+      <section class="shell">
+        <div class="hero">
+          <article class="card">
+            <span class="badge">${esc(data.card?.rarity || "")} · ${esc(data.card?.job || "")}</span>
+            <img class="avatar" src="${data.card?.avatar || ""}" alt="">
+            <h2 class="name">${esc(data.card?.name || "")}</h2>
+            <div class="meta">ID ${esc(data.card?.id || "")} · ${esc(data.card?.passive || "")}</div>
+            <div class="tags">${tags}</div>
+            <div class="stats">
+              ${stat("HP", data.card?.hp || 0)}
+              ${stat("ATK", data.card?.atk || 0)}
+              ${stat("DEF", data.card?.defense || 0)}
+              ${stat("SPD", data.card?.speed || 0)}
+            </div>
+          </article>
+          <div>
+            <div class="eyebrow">Group Arena / Capture</div>
+            <h1 class="headline">抓到了新卡。</h1>
+            <p class="copy">${esc(data.headline || "")}</p>
+            <section class="panel">
+              <h3>被动</h3>
+              <p class="passive">${esc(data.card?.passive_text || "")}</p>
+            </section>
+            <section class="panel">
+              <h3>标签</h3>
+              <p class="passive">${esc((data.card?.tags || []).join(" / "))}</p>
+            </section>
+            <div class="pool">本次抓取池人数：${esc(data.pool_size || 0)}</div>
+          </div>
+        </div>
+      </section>
+    `;
+  </script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Boss</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --text: #edf5ff;
+      --muted: #9ca9bf;
+      --line: rgba(122,230,255,.18);
+      --cyan: #7ae6ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 30px;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #08111c, #121c2d);
+      background-size: cover;
+      color: var(--text);
+      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    }
+    .shell {
+      width: 900px;
+      margin: 0 auto;
+      border-radius: 28px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(8,14,22,.94), rgba(8,14,22,.8));
+      box-shadow: 0 24px 70px rgba(0,0,0,.45);
+    }
+    .hero { padding: 24px 28px 18px; border-bottom: 1px solid rgba(255,255,255,.08); }
+    .eyebrow { color: var(--cyan); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 8px 0 10px; font-size: 34px; }
+    .line { color: var(--muted); font-size: 16px; line-height: 1.7; }
+    .boss {
+      padding: 18px 28px 8px;
+    }
+    .bar {
+      height: 18px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.08);
+      overflow: hidden;
+      margin: 12px 0 10px;
+    }
+    .fill {
+      height: 100%;
+      background: linear-gradient(90deg, #64c9ff, #f3c56d);
+    }
+    .stats {
+      display: flex;
+      gap: 18px;
+      color: var(--muted);
+      font-size: 15px;
+      flex-wrap: wrap;
+    }
+    .rows, .rounds {
+      padding: 18px 28px 28px;
+      display: grid;
+      gap: 10px;
+    }
+    .row, .round {
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.03);
+      padding: 14px 16px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 60px 72px 1fr 110px;
+      gap: 14px;
+      align-items: center;
+    }
+    .avatar {
+      width: 58px;
+      height: 58px;
+      border-radius: 16px;
+      object-fit: cover;
+      border: 1px solid rgba(122,230,255,.18);
+    }
+    .rank { font-size: 24px; font-weight: 800; color: #f3c56d; text-align: center; }
+    .name { font-size: 18px; font-weight: 700; line-height: 1.2; word-break: break-all; }
+    .event { color: var(--muted); font-size: 14px; line-height: 1.65; margin: 0 0 6px; }
+    .section-title {
+      padding: 0 28px;
+      color: #dfe6fb;
+      font-size: 18px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script>
+    window.__ARENA_DATA__ = null;
+    const data = window.__ARENA_DATA__ || {};
+    if (data.background) {
+      document.body.style.backgroundImage = `linear-gradient(135deg, rgba(4,9,18,.78), rgba(7,13,20,.92)), url(${data.background})`;
+    }
+    const esc = (value) => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
+    const rows = (data.rows || []).map((item) => `
+      <article class="row">
+        <div class="rank">#${esc(item.rank || "")}</div>
+        <img class="avatar" src="${item.avatar || ""}" alt="">
+        <div>
+          <div class="name">${esc(item.nickname || "")}</div>
+        </div>
+        <div>伤害<br><b>${esc(item.damage || 0)}</b></div>
+      </article>
+    `).join("");
+    const rounds = (data.battle?.rounds || []).map((round) => `
+      <section class="round">
+        ${(round.events || []).slice(0, 4).map((event) => `<p class="event">${esc(event)}</p>`).join("")}
+      </section>
+    `).join("");
+    document.getElementById("app").innerHTML = `
+      <section class="shell">
+        <div class="hero">
+          <div class="eyebrow">Group Arena / Boss</div>
+          <h1>${esc(data.title || "世界 Boss")}</h1>
+          <div class="line">${esc(data.headline || "")}</div>
+          ${data.claimed_summary ? `<div class="line">已领取：${esc(data.claimed_summary)}</div>` : ""}
+        </div>
+        <section class="boss">
+          <div class="name">${esc(data.boss?.name || "")}</div>
+          <div class="bar"><div class="fill" style="width:${Math.round((data.boss?.progress || 0) * 100)}%"></div></div>
+          <div class="stats">
+            <div>HP ${esc(data.boss?.hp || 0)} / ${esc(data.boss?.max_hp || 0)}</div>
+            <div>ATK ${esc(data.boss?.attack || 0)}</div>
+            <div>DEF ${esc(data.boss?.defense || 0)}</div>
+          </div>
+        </section>
+        <div class="section-title">伤害榜</div>
+        <div class="rows">${rows || '<div class="row">暂无记录</div>'}</div>
+        ${rounds ? `<div class="section-title">本次战斗</div><div class="rounds">${rounds}</div>` : ""}
+      </section>
+    `;
+  </script>
+</body>
+</html>

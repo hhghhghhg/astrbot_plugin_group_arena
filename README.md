@@ -1,0 +1,166 @@
+# 群友斗兽场
+
+AstrBot 群聊卡牌小游戏插件。
+
+核心玩法：
+
+- 抓取最近活跃群友，生成卡牌
+- 配置 `1 主卡 + 2 助战卡`
+- 每日签到领补给
+- 训练卡牌提升等级
+- 派当前队伍探索随机事件
+- 每天挑战别人拿金币和赛季分
+- 用金币抽装备、强化、分解
+- 每群共享一个世界 Boss
+- 主要展示结果优先走图片面板，失败时回退纯文本
+
+## 功能概览
+
+- 历史消息来源合并：
+  - OneBot `get_group_msg_history`
+  - AstrBot `message_history_manager`
+  - 本地 SQLite `message_cache`
+- 本地规则生成：
+  - 稀有度
+  - 职业
+  - 标签
+  - 被动
+  - 装备词条
+  - 战斗结算
+- 图片渲染：
+  - HTML/CSS 模板
+  - Playwright 截图输出 PNG
+  - 用户头像本地缓存
+  - 渲染失败自动回退文本
+
+## 安装
+
+把插件目录放到：
+
+```text
+AstrBot/
+  data/
+    plugins/
+      astrbot_plugin_group_arena/
+```
+
+本插件依赖：
+
+- `playwright>=1.40.0`
+- `aiohttp>=3.8.4`
+- `Pillow>=10.0.0`
+
+AstrBot 会按 `requirements.txt` 安装 Python 依赖。
+
+首次使用图片渲染前，需要确保 AstrBot 运行环境已经安装 Playwright Chromium：
+
+```powershell
+C:\Users\admin\AppData\Local\AstrBot\backend\python\python.exe -m playwright install chromium
+```
+
+如果 Chromium 没装好，插件仍可加载，但出图相关命令会回退成纯文本。
+
+## 命令
+
+- `/抓群友`
+- `/我的卡组`
+- `/卡详情 <编号>`
+- `/出战 <主卡编号> [助战1] [助战2]`
+- `/挑战 @某人`
+- `/签到`
+- `/训练 <卡编号>`
+- `/探索`
+- `/抽装备 [1|10]`
+- `/背包 [页码]`
+- `/装备 <卡编号> <装备编号>`
+- `/强化 <装备编号>`
+- `/分解 <装备编号|批量关键字>`
+- `/羁绊`
+- `/图鉴`
+- `/排行榜`
+- `/赛季`
+- `/世界boss`
+- `/打boss`
+
+## 默认规则
+
+- 抓群友默认读取最近 `7` 天历史消息
+- 进入抓取池至少需要 `3` 条非空文本消息
+- 每日默认次数：
+  - 抓群友 `3`
+  - 挑战 `5`
+  - 打 Boss `2`
+  - 探索 `2`
+- 每日重置时间：本地时区 `04:00`
+- `/签到` 每日一次，奖励金币、强化零件和少量赛季分
+- `/训练 <卡编号>` 消耗金币和强化零件，让卡牌等级 +1，编号看 `/我的卡组`
+- `/探索` 使用当前出战队伍触发随机事件，可能获得金币、零件、赛季分或装备
+- 装备抽卡：
+  - 单抽 `120` 金币
+  - 十连 `1080` 金币
+  - 十连保底至少 `1` 件史诗
+- 装备槽位：
+  - 武器
+  - 护甲
+  - 饰品
+- 赛季按自然月切换
+
+## 配置项
+
+可在 AstrBot 插件配置里调整：
+
+- `history_days`
+- `min_messages_for_capture`
+- `daily_capture_limit`
+- `daily_challenge_limit`
+- `daily_boss_limit`
+- `daily_explore_limit`
+- `max_card_level`
+- `draw_cost_single`
+- `draw_cost_ten`
+- `boss_reset_hour`
+- `season_cycle`
+- `render_width`
+- `render_scale`
+
+## 数据与目录
+
+插件运行数据位于：
+
+```text
+astrbot_plugin_group_arena/
+  data/
+    group_arena.db
+    avatars/
+    renders/
+```
+
+说明：
+
+- `group_arena.db`：SQLite 主数据库
+- `avatars/`：QQ 头像缓存
+- `renders/`：临时渲染结果
+
+## 已知事项
+
+- 图片渲染依赖 Playwright 浏览器，不是单纯装 Python 包就够。
+- `/api/plugin/reload` 在 WebUI 里可能因为其他插件报错而返回整体失败，但这不代表本插件一定没加载成功，建议同时查看 `backend.log`。
+- 用户昵称、标签、词条都做了长度裁切，目的是避免图片排版溢出。
+- 目前不接 LLM，不做“退出入卡”开关，也不做自动合卡。
+
+## 建议验证顺序
+
+建议实际测试一遍：
+
+```text
+/抓群友
+/我的卡组
+/出战 1
+/签到
+/训练 1
+/探索
+/抽装备 1
+/背包
+/世界boss
+/打boss
+```
