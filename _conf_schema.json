@@ -31,6 +31,11 @@
     "type": "int",
     "default": 2
   },
+  "daily_tower_limit": {
+    "description": "每日闯塔次数",
+    "type": "int",
+    "default": 3
+  },
   "max_card_level": {
     "description": "卡牌训练等级上限",
     "type": "int",

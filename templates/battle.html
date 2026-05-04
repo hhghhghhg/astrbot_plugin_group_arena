@@ -123,7 +123,15 @@
       word-break: break-word;
     }
 
-    @media (max-width: 1024px) {
+    .result-wrap {
+      padding: 18px 34px 0;
+    }
+
+    .result-banner {
+      margin: 0;
+    }
+
+    @media (max-width: 920px) {
       .scoreboard {
         grid-template-columns: 1fr;
       }
@@ -168,7 +176,16 @@
       </section>
     `;
     const resultText = data.winner === "left" ? "胜利" : data.winner === "right" ? "战败" : "平局";
-    const rounds = (data.rounds || []).slice(0, 6).map((round) => `
+    const allRounds = data.rounds || [];
+    const shownRounds = allRounds.length > 7
+      ? [...allRounds.slice(0, 4), { skip: true, count: allRounds.length - 6 }, ...allRounds.slice(-2)]
+      : allRounds;
+    const rounds = shownRounds.map((round) => round.skip ? `
+      <article class="round">
+        <div class="round-head"><span>...</span><b>中间 ${esc(round.count || 0)} 回合已压缩</b></div>
+        <p class="event">双方进入拉锯，场地电压持续升高，直到有人先撑不住。</p>
+      </article>
+    ` : `
       <article class="round">
         <div class="round-head"><span>ROUND ${esc(round.round || "-")}</span><b>我方 ${esc(round.left_hp || 0)} / 对方 ${esc(round.right_hp || 0)}</b></div>
         ${(round.events || []).slice(0, 5).map((event) => `<p class="event">${esc(event)}</p>`).join("")}
@@ -180,10 +197,19 @@
     document.getElementById("app").innerHTML = `
       <section class="shell">
         <header class="hero" style="${data.background ? `background-image:linear-gradient(180deg, rgba(2,6,13,.35), rgba(2,6,13,.88)), url(${data.background})` : ""}">
-          <div class="chrome-row"><span class="chrome-dot"></span><span class="eyebrow">GROUP ARENA / LIVE BATTLE</span></div>
+          <div class="chrome-row"><span class="chrome-dot"></span><span class="eyebrow">GROUP ARENA / LIVE BATTLE / ${esc(allRounds.length || 0)} ROUNDS</span></div>
           <h1 class="title">${esc(data.title || "挑战战报")}</h1>
           <div class="line">${esc(data.line || "")}</div>
         </header>
+        ${data.result ? `
+        <section class="result-wrap">
+          <div class="result-banner result-tone-${esc(data.result.tone || "neutral")} hud-panel">
+            <div class="result-kicker">${esc(data.result.kicker || "")}</div>
+            <div class="result-value">${esc(data.result.value || "")}</div>
+            ${data.result.note ? `<div class="result-note">${esc(data.result.note)}</div>` : ""}
+            ${(data.result.chips || []).length ? `<div class="result-chip-row">${(data.result.chips || []).map((chip) => `<span class="result-chip"><strong>${esc(chip.label || "")}</strong><b>${esc(chip.value || "")}</b></span>`).join("")}</div>` : ""}
+          </div>
+        </section>` : ""}
         <div class="scoreboard">
           ${team(data.left, "YOUR SQUAD")}
           <div class="vs-core"><div class="result-mark">${esc(resultText)}<small>${esc(data.reward || "RESULT")}</small></div></div>

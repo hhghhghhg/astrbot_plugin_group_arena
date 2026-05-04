@@ -8,16 +8,16 @@
     .snapshot-list {
       padding: 20px 34px 30px;
       display: grid;
-      gap: 10px;
+      gap: 8px;
     }
 
     .rank-row {
       display: grid;
-      grid-template-columns: 58px 64px minmax(0, 1fr) 96px 86px 86px 86px;
-      gap: 12px;
+      grid-template-columns: 58px 58px minmax(0, 1fr) repeat(4, minmax(58px, auto));
+      gap: 10px;
       align-items: center;
-      min-height: 84px;
-      padding: 12px 14px;
+      min-height: 66px;
+      padding: 10px 12px;
     }
 
     .rank-no {
@@ -30,24 +30,24 @@
     }
 
     .rank-avatar {
-      width: 64px;
-      height: 64px;
+      width: 58px;
+      height: 58px;
       border-radius: 8px;
     }
 
     .rank-name {
       margin: 0;
-      font-size: 18px;
+      font-size: 16px;
       line-height: 1.2;
       font-weight: 900;
       word-break: break-word;
     }
 
     .rank-meta {
-      margin-top: 6px;
+      margin-top: 3px;
       color: var(--muted);
-      font-size: 13px;
-      line-height: 1.45;
+      font-size: 12px;
+      line-height: 1.35;
     }
 
     .rank-stat {
@@ -58,15 +58,15 @@
     .rank-stat span {
       display: block;
       color: var(--dim);
-      font-size: 11px;
+      font-size: 10px;
       letter-spacing: .08em;
       text-transform: uppercase;
     }
 
     .rank-stat b {
       display: block;
-      margin-top: 5px;
-      font-size: 18px;
+      margin-top: 3px;
+      font-size: 15px;
       color: #fff;
     }
 
@@ -78,9 +78,17 @@
       line-height: 1.6;
     }
 
-    @media (max-width: 1024px) {
+    .result-wrap {
+      padding: 18px 34px 0;
+    }
+
+    .result-banner {
+      margin: 0;
+    }
+
+    @media (max-width: 920px) {
       .rank-row {
-        grid-template-columns: 58px 64px minmax(0, 1fr);
+        grid-template-columns: 52px 52px minmax(0, 1fr) repeat(2, minmax(52px, auto));
       }
       .rank-stat {
         text-align: left;
@@ -105,7 +113,7 @@
         <img class="avatar rank-avatar" src="${avatarOf(item)}" alt="">
         <div>
           <h3 class="rank-name">${esc(short(item.nickname || "", 14))}</h3>
-          <div class="rank-meta">连胜 ${esc(item.streak || 0)} · 赛季 ${esc(item.points || 0)} · 胜 ${esc(item.wins || 0)} 负 ${esc(item.losses || 0)}</div>
+          <div class="rank-meta">${esc(item.points || 0)}分 / ${esc(item.wins || 0)}胜 / ${esc(item.losses || 0)}负 / ${esc(item.streak || 0)}连</div>
         </div>
         <div class="rank-stat"><span>POINTS</span><b>${esc(item.points || 0)}</b></div>
         <div class="rank-stat"><span>WINS</span><b>${esc(item.wins || 0)}</b></div>
@@ -132,6 +140,15 @@
           <h1 class="title">${esc(data.title || "排行榜")}</h1>
           <div class="line">${esc(data.season_label || "")}${data.headline ? ` · ${esc(data.headline)}` : ""}</div>
         </header>
+        ${data.result ? `
+        <section class="result-wrap">
+          <div class="result-banner result-tone-${esc(data.result.tone || "neutral")} hud-panel">
+            <div class="result-kicker">${esc(data.result.kicker || "")}</div>
+            <div class="result-value">${esc(data.result.value || "")}</div>
+            ${data.result.note ? `<div class="result-note">${esc(data.result.note)}</div>` : ""}
+            ${(data.result.chips || []).length ? `<div class="result-chip-row">${(data.result.chips || []).map((chip) => `<span class="result-chip"><strong>${esc(chip.label || "")}</strong><b>${esc(chip.value || "")}</b></span>`).join("")}</div>` : ""}
+          </div>
+        </section>` : ""}
         <section class="section">
           <h2 class="section-title">当前赛季</h2>
           <div class="rank-list">${(data.rows || []).slice(0, 10).map(row).join("") || `<div class="empty hud-panel">当前没有排行数据。</div>`}</div>

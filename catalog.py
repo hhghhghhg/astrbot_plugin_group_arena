@@ -139,9 +139,15 @@ ACCESSORY_NAMES = {
 }
 
 BOSS_TEMPLATES = [
-    {"key": "titan", "name": "断网巨像", "hp": 22000, "atk": 108, "def": 52},
-    {"key": "warden", "name": "神殿审判机", "hp": 22000, "atk": 112, "def": 48},
-    {"key": "matrix", "name": "赛博回声主脑", "hp": 22000, "atk": 100, "def": 56},
+    {"key": "titan", "name": "断网巨像", "hp": 34000, "atk": 132, "def": 72},
+    {"key": "warden", "name": "神殿审判机", "hp": 36000, "atk": 138, "def": 68},
+    {"key": "matrix", "name": "赛博回声主脑", "hp": 38000, "atk": 128, "def": 76},
+]
+
+TOWER_TEMPLATES = [
+    {"key": "spire", "name": "霓虹斗兽塔", "hp": 4200, "atk": 96, "def": 44},
+    {"key": "core", "name": "回声核心塔", "hp": 5200, "atk": 108, "def": 50},
+    {"key": "keep", "name": "审判者高塔", "hp": 6400, "atk": 118, "def": 58},
 ]
 
 AFFIX_POOL = [
@@ -296,6 +302,19 @@ def boss_for_day(day_key: str) -> dict[str, Any]:
         day_number = 1
     template = BOSS_TEMPLATES[(day_number - 1) % len(BOSS_TEMPLATES)]
     return dict(template)
+
+
+def tower_for_floor(floor: int) -> dict[str, Any]:
+    floor = max(1, int(floor))
+    template = TOWER_TEMPLATES[(floor - 1) % len(TOWER_TEMPLATES)]
+    boost = floor - 1
+    return {
+        "key": f"{template['key']}-{floor}",
+        "name": template["name"],
+        "hp": int(template["hp"] * (1 + boost * 0.16)),
+        "atk": int(template["atk"] * (1 + boost * 0.12)),
+        "def": int(template["def"] * (1 + boost * 0.10)),
+    }
 
 
 def current_season(now: datetime | None = None) -> SeasonInfo:

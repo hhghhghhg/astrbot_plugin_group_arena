@@ -36,6 +36,10 @@ class ArenaStorage:
                     challenge_used INTEGER NOT NULL DEFAULT 0,
                     boss_used INTEGER NOT NULL DEFAULT 0,
                     explore_used INTEGER NOT NULL DEFAULT 0,
+                    tower_used INTEGER NOT NULL DEFAULT 0,
+                    tower_floor INTEGER NOT NULL DEFAULT 1,
+                    tower_best_floor INTEGER NOT NULL DEFAULT 0,
+                    tower_week_key TEXT NOT NULL DEFAULT '',
                     last_checkin_key TEXT NOT NULL DEFAULT '',
                     main_card_id INTEGER,
                     support_card1_id INTEGER,
@@ -122,6 +126,7 @@ class ArenaStorage:
                     day_key TEXT NOT NULL,
                     boss_key TEXT NOT NULL,
                     boss_name TEXT NOT NULL,
+                    boss_phase INTEGER NOT NULL DEFAULT 1,
                     current_hp INTEGER NOT NULL,
                     max_hp INTEGER NOT NULL,
                     attack INTEGER NOT NULL,
@@ -152,7 +157,12 @@ class ArenaStorage:
                 """
             )
             self._ensure_column(conn, "player_state", "explore_used", "INTEGER NOT NULL DEFAULT 0")
+            self._ensure_column(conn, "player_state", "tower_used", "INTEGER NOT NULL DEFAULT 0")
+            self._ensure_column(conn, "player_state", "tower_floor", "INTEGER NOT NULL DEFAULT 1")
+            self._ensure_column(conn, "player_state", "tower_best_floor", "INTEGER NOT NULL DEFAULT 0")
+            self._ensure_column(conn, "player_state", "tower_week_key", "TEXT NOT NULL DEFAULT ''")
             self._ensure_column(conn, "player_state", "last_checkin_key", "TEXT NOT NULL DEFAULT ''")
+            self._ensure_column(conn, "boss_state", "boss_phase", "INTEGER NOT NULL DEFAULT 1")
 
     def _ensure_column(self, conn: sqlite3.Connection, table: str, column: str, definition: str) -> None:
         rows = conn.execute(f"PRAGMA table_info({table})").fetchall()
@@ -473,13 +483,14 @@ class ArenaStorage:
             conn.execute(
                 """
                 INSERT INTO boss_state (
-                    group_id, day_key, boss_key, boss_name, current_hp, max_hp,
+                    group_id, day_key, boss_key, boss_name, boss_phase, current_hp, max_hp,
                     attack, defense, damage_board_json, claim_log_json, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(group_id) DO UPDATE SET
                     day_key = excluded.day_key,
                     boss_key = excluded.boss_key,
                     boss_name = excluded.boss_name,
+                    boss_phase = excluded.boss_phase,
                     current_hp = excluded.current_hp,
                     max_hp = excluded.max_hp,
                     attack = excluded.attack,
@@ -493,6 +504,7 @@ class ArenaStorage:
                     data["day_key"],
                     data["boss_key"],
                     data["boss_name"],
+                    int(data.get("boss_phase") or data.get("phase") or 1),
                     int(data["current_hp"]),
                     int(data["max_hp"]),
                     int(data["attack"]),

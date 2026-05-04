@@ -7,22 +7,27 @@
     .status-strip {
       display: grid;
       grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: 12px;
-      padding: 18px 34px;
+      gap: 8px;
+      padding: 12px 34px;
       border-bottom: 1px solid rgba(255,255,255,.08);
       background: rgba(255,255,255,.018);
     }
 
-    .team-grid,
-    .card-grid {
+    .team-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px;
+      gap: 12px;
+    }
+
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
     }
 
     .card {
-      min-height: 258px;
-      padding: 14px;
+      min-height: 206px;
+      padding: 11px;
       position: relative;
       overflow: hidden;
     }
@@ -45,15 +50,15 @@
 
     .card-head {
       display: grid;
-      grid-template-columns: 78px minmax(0, 1fr);
-      gap: 12px;
+      grid-template-columns: 58px minmax(0, 1fr);
+      gap: 9px;
       align-items: center;
-      margin-bottom: 12px;
+      margin-bottom: 8px;
     }
 
     .portrait {
-      width: 78px;
-      height: 78px;
+      width: 58px;
+      height: 58px;
       border-radius: 8px;
     }
 
@@ -68,18 +73,18 @@
     }
 
     .tags {
-      min-height: 60px;
-      margin: 12px 0;
+      min-height: 30px;
+      margin: 7px 0;
     }
 
     .stat-grid {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 7px;
+      gap: 5px;
     }
 
     .stat {
-      padding: 8px 6px;
+      padding: 6px 5px;
       border: 1px solid rgba(255,255,255,.07);
       border-radius: 8px;
       background: rgba(255,255,255,.045);
@@ -95,20 +100,20 @@
 
     .stat b {
       display: block;
-      margin-top: 4px;
-      font-size: 15px;
+      margin-top: 2px;
+      font-size: 13px;
       color: #fff;
     }
 
     .equip-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
+      gap: 10px;
     }
 
     .equip {
-      min-height: 132px;
-      padding: 14px;
+      min-height: 110px;
+      padding: 12px;
       position: relative;
       overflow: hidden;
     }
@@ -123,15 +128,15 @@
 
     .detail-layout {
       display: grid;
-      grid-template-columns: 320px minmax(0, 1fr);
-      gap: 18px;
+      grid-template-columns: 250px minmax(0, 1fr);
+      gap: 12px;
     }
 
     .detail-portrait {
       width: 100%;
-      height: 300px;
+      height: 220px;
       border-radius: 8px;
-      margin-bottom: 14px;
+      margin-bottom: 8px;
     }
 
     .log-list {
@@ -140,26 +145,63 @@
     }
 
     .codex-row {
-      min-height: 118px;
-      padding: 14px;
+      min-height: 80px;
+      padding: 10px 12px;
       display: grid;
-      grid-template-columns: 72px minmax(0, 1fr) auto;
-      gap: 13px;
+      grid-template-columns: 52px minmax(0, 1fr) auto;
+      gap: 8px;
       align-items: center;
     }
 
     .codex-row .portrait {
-      width: 72px;
-      height: 72px;
+      width: 52px;
+      height: 52px;
     }
 
-    @media (max-width: 1024px) {
+    .section-head {
+      margin: 0 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .section-head .section-title {
+      margin: 0;
+    }
+
+    .pager {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 30px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(117,231,255,.18);
+      background: rgba(117,231,255,.07);
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .pager b {
+      color: #fff7db;
+      font-family: "Share Tech Mono", "Fira Code", Consolas, monospace;
+      font-size: 13px;
+    }
+
+    @media (max-width: 920px) {
       .status-strip,
       .team-grid,
       .card-grid,
       .equip-grid,
       .detail-layout {
         grid-template-columns: 1fr;
+      }
+      .section-head {
+        align-items: flex-start;
+        flex-direction: column;
       }
     }
   </style>
@@ -178,6 +220,13 @@
       return text.length > len ? `${text.slice(0, len - 1)}…` : text;
     };
     const metric = (label, value) => `<div class="metric"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;
+    const pageFor = (key) => (data.pagination || {})[key] || { page: 1, total_pages: 1, total: 0, start_no: 0, end_no: 0 };
+    const pager = (key, command) => {
+      const page = pageFor(key);
+      const range = page.total ? `${page.start_no}-${page.end_no} / ${page.total}` : `0 / 0`;
+      const hint = page.has_next ? `下页 /${command} ${page.page + 1}` : page.has_prev ? `上页 /${command} ${page.page - 1}` : "已全部显示";
+      return `<span class="pager"><b>P${esc(page.page)}/${esc(page.total_pages)}</b>${esc(range)} · ${esc(hint)}</span>`;
+    };
     const stats = (item) => `
       <div class="stat-grid">
         <div class="stat"><span>HP</span><b>${esc(item.hp || 0)}</b></div>
@@ -230,14 +279,14 @@
     `;
     const deck = `
       <section class="section">
-        <h2 class="section-title">卡组仓库</h2>
-        ${(data.cards || []).length ? `<div class="card-grid">${(data.cards || []).slice(0, 9).map((item) => card(item)).join("")}</div>` : `<div class="empty hud-panel">还没有卡。</div>`}
+        <div class="section-head"><h2 class="section-title">卡组仓库</h2>${pager("deck", "我的卡组")}</div>
+        ${(data.cards || []).length ? `<div class="card-grid">${(data.cards || []).map((item) => card(item)).join("")}</div>` : `<div class="empty hud-panel">还没有卡。</div>`}
       </section>
     `;
     const inventory = `
       <section class="section">
-        <h2 class="section-title">装备仓库</h2>
-        ${(data.inventory || []).length ? `<div class="equip-grid">${(data.inventory || []).slice(0, 9).map(equip).join("")}</div>` : `<div class="empty hud-panel">背包里还没有装备。</div>`}
+        <div class="section-head"><h2 class="section-title">装备仓库</h2>${pager("inventory", "背包")}</div>
+        ${(data.inventory || []).length ? `<div class="equip-grid">${(data.inventory || []).map(equip).join("")}</div>` : `<div class="empty hud-panel">背包里还没有装备。</div>`}
       </section>
     `;
     const detail = data.detail ? `
@@ -274,7 +323,7 @@
     `).join("");
     const codex = `
       <section class="section">
-        <h2 class="section-title">群友图鉴</h2>
+        <div class="section-head"><h2 class="section-title">群友图鉴</h2>${pager("codex", "图鉴")}</div>
         ${codexRows ? `<div class="grid">${codexRows}</div>` : `<div class="empty hud-panel">图鉴还是空的。</div>`}
       </section>
     `;

@@ -297,7 +297,15 @@
       line-height: 1.6;
     }
 
-    @media (max-width: 1024px) {
+    .result-wrap {
+      padding: 18px 34px 0;
+    }
+
+    .result-banner {
+      margin: 0;
+    }
+
+    @media (max-width: 920px) {
       .capture-strip-grid,
       .capture-stage {
         grid-template-columns: 1fr;
@@ -367,6 +375,15 @@
           <h1 class="title">${esc(data.title || "抓群友")}</h1>
           <div class="line">${esc(data.headline || "今天群里最倒霉的人，被你抽中了。")}</div>
         </header>
+        ${data.result ? `
+        <section class="result-wrap">
+          <div class="result-banner result-tone-${esc(data.result.tone || "neutral")} hud-panel">
+            <div class="result-kicker">${esc(data.result.kicker || "")}</div>
+            <div class="result-value">${esc(data.result.value || "")}</div>
+            ${data.result.note ? `<div class="result-note">${esc(data.result.note)}</div>` : ""}
+            ${(data.result.chips || []).length ? `<div class="result-chip-row">${(data.result.chips || []).map((chip) => `<span class="result-chip"><strong>${esc(chip.label || "")}</strong><b>${esc(chip.value || "")}</b></span>`).join("")}</div>` : ""}
+          </div>
+        </section>` : ""}
         <section class="capture-strip">
           <div class="capture-strip-grid">
             ${summary}

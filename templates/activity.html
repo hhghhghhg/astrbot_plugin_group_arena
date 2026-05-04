@@ -8,12 +8,12 @@
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 12px;
-      padding: 18px 34px;
+      padding: 14px 34px;
       border-bottom: 1px solid rgba(255,255,255,.08);
     }
 
     .content {
-      padding: 22px 34px 30px;
+      padding: 18px 34px 24px;
       display: grid;
       gap: 14px;
     }
@@ -21,45 +21,45 @@
     .reward-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
+      gap: 10px;
     }
 
     .reward-box,
     .activity-card {
-      min-height: 92px;
-      padding: 14px;
+      min-height: 76px;
+      padding: 12px;
     }
 
     .reward-box b {
       display: block;
-      margin-top: 8px;
-      font-size: 20px;
+      margin-top: 6px;
+      font-size: 16px;
       line-height: 1.2;
       color: #fff5d5;
     }
 
     .card-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
     }
 
     .activity-card {
       display: grid;
-      grid-template-columns: 64px minmax(0, 1fr);
-      gap: 11px;
+      grid-template-columns: 54px minmax(0, 1fr);
+      gap: 10px;
       align-items: center;
     }
 
     .activity-avatar {
-      width: 64px;
-      height: 64px;
+      width: 54px;
+      height: 54px;
       border-radius: 8px;
     }
 
     .activity-name {
       margin: 0;
-      font-size: 17px;
+      font-size: 15px;
       line-height: 1.22;
       font-weight: 900;
       word-break: break-word;
@@ -69,7 +69,23 @@
       padding-top: 2px;
     }
 
-    @media (max-width: 1024px) {
+    .result-wrap {
+      padding: 18px 34px 0;
+    }
+
+    .result-banner {
+      margin: 0;
+    }
+
+    .result-banner .result-value {
+      font-size: 30px;
+    }
+
+    .result-banner .result-note {
+      max-width: 820px;
+    }
+
+    @media (max-width: 920px) {
       .summary-strip,
       .reward-grid,
       .card-grid {
@@ -101,6 +117,7 @@
         </div>
       </article>
     `;
+    const activityCards = (data.cards || []).length ? (data.cards || []) : (data.card && data.card.id ? [data.card] : []);
     if (data.background) {
       document.body.style.backgroundImage = `linear-gradient(180deg, rgba(2,6,13,.62), rgba(2,6,13,.96)), url(${data.background})`;
     }
@@ -111,6 +128,15 @@
           <h1 class="title">${esc(data.title || "活动面板")}</h1>
           <div class="line">${esc(data.headline || "")}</div>
         </header>
+        ${data.result ? `
+        <section class="result-wrap">
+          <div class="result-banner result-tone-${esc(data.result.tone || "neutral")} hud-panel">
+            <div class="result-kicker">${esc(data.result.kicker || "")}</div>
+            <div class="result-value">${esc(data.result.value || "")}</div>
+            ${data.result.note ? `<div class="result-note">${esc(data.result.note)}</div>` : ""}
+            ${(data.result.chips || []).length ? `<div class="result-chip-row">${(data.result.chips || []).map((chip) => `<span class="result-chip"><strong>${esc(chip.label || "")}</strong><b>${esc(chip.value || "")}</b></span>`).join("")}</div>` : ""}
+          </div>
+        </section>` : ""}
         <div class="summary-strip">
           ${chip("金币", data.player?.gold || 0)}
           ${chip("零件", data.player?.scrap || 0)}
@@ -119,7 +145,7 @@
         </div>
         <section class="content">
           <div class="reward-grid">${(data.rows || []).slice(0, 3).map(reward).join("")}</div>
-          ${(data.cards || []).length ? `<div class="card-grid">${(data.cards || []).slice(0, 3).map(activityCard).join("")}</div>` : ""}
+          ${activityCards.length ? `<div class="card-grid">${activityCards.slice(0, 3).map(activityCard).join("")}</div>` : ""}
           ${(data.items || []).length ? `<div class="card-grid">${(data.items || []).slice(0, 3).map((item) => `<article class="hud-panel"><div class="meta">${esc(item.rarity || "")} / ${esc(item.slot || "")}</div><h3 class="activity-name">${esc(short(item.name || "", 16))}</h3><div class="small">${esc(item.main_stat_label || "")} +${Math.round(Number(item.main_stat_value || 0))}</div></article>`).join("")}</div>` : ""}
           <div class="footer small">${esc(data.footer || "")}</div>
         </section>

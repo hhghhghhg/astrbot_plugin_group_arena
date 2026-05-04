@@ -122,7 +122,15 @@
       line-height: 1.6;
     }
 
-    @media (max-width: 1024px) {
+    .result-wrap {
+      padding: 18px 34px 0;
+    }
+
+    .result-banner {
+      margin: 0;
+    }
+
+    @media (max-width: 920px) {
       .boss-stage {
         grid-template-columns: 1fr;
       }
@@ -168,6 +176,15 @@
           <div class="line">${esc(data.headline || "")}</div>
           ${data.claimed_summary ? `<div class="claim">奖励入账：${esc(data.claimed_summary)}</div>` : ""}
         </header>
+        ${data.result ? `
+        <section class="result-wrap">
+          <div class="result-banner result-tone-${esc(data.result.tone || "neutral")} hud-panel">
+            <div class="result-kicker">${esc(data.result.kicker || "")}</div>
+            <div class="result-value">${esc(data.result.value || "")}</div>
+            ${data.result.note ? `<div class="result-note">${esc(data.result.note)}</div>` : ""}
+            ${(data.result.chips || []).length ? `<div class="result-chip-row">${(data.result.chips || []).map((chip) => `<span class="result-chip"><strong>${esc(chip.label || "")}</strong><b>${esc(chip.value || "")}</b></span>`).join("")}</div>` : ""}
+          </div>
+        </section>` : ""}
         <div class="boss-stage">
           <section class="boss-card hud-panel">
             <div class="eyebrow">TARGET LOCKED</div>

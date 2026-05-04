@@ -15,13 +15,13 @@
     .draw-grid {
       padding: 24px 34px 30px;
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
     }
 
     .reward {
-      min-height: 226px;
-      padding: 14px;
+      min-height: 180px;
+      padding: 12px;
       position: relative;
       overflow: hidden;
     }
@@ -38,7 +38,7 @@
     .reward > * { position: relative; z-index: 1; }
 
     .reward-head {
-      margin-bottom: 10px;
+      margin-bottom: 8px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -47,17 +47,17 @@
 
     .reward-name {
       margin: 0;
-      font-size: 18px;
+      font-size: 16px;
       line-height: 1.22;
       font-weight: 900;
       word-break: break-word;
     }
 
     .main-stat {
-      margin: 10px 0;
+      margin: 8px 0;
       color: var(--gold);
       font-family: "Share Tech Mono", "Fira Code", Consolas, monospace;
-      font-size: 19px;
+      font-size: 16px;
       letter-spacing: .04em;
     }
 
@@ -80,7 +80,15 @@
       white-space: nowrap;
     }
 
-    @media (max-width: 1024px) {
+    .result-wrap {
+      padding: 18px 34px 0;
+    }
+
+    .result-banner {
+      margin: 0;
+    }
+
+    @media (max-width: 920px) {
       .summary-strip,
       .draw-grid {
         grid-template-columns: 1fr;
@@ -121,6 +129,15 @@
           <h1 class="title">${esc(data.title || "抽装备结果")}</h1>
           <div class="line">${esc(data.headline || "")}</div>
         </header>
+        ${data.result ? `
+        <section class="result-wrap">
+          <div class="result-banner result-tone-${esc(data.result.tone || "neutral")} hud-panel">
+            <div class="result-kicker">${esc(data.result.kicker || "")}</div>
+            <div class="result-value">${esc(data.result.value || "")}</div>
+            ${data.result.note ? `<div class="result-note">${esc(data.result.note)}</div>` : ""}
+            ${(data.result.chips || []).length ? `<div class="result-chip-row">${(data.result.chips || []).map((chip) => `<span class="result-chip"><strong>${esc(chip.label || "")}</strong><b>${esc(chip.value || "")}</b></span>`).join("")}</div>` : ""}
+          </div>
+        </section>` : ""}
         <div class="summary-strip">
           ${chip("消耗金币", data.cost || 0)}
           ${chip("剩余金币", data.gold_left || 0)}
