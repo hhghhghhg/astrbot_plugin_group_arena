@@ -4,89 +4,128 @@
   <meta charset="utf-8">
   <title>Boss</title>
   <style>
-    :root {
-      color-scheme: dark;
-      --text: #edf5ff;
-      --muted: #9ca9bf;
-      --line: rgba(122,230,255,.18);
-      --cyan: #7ae6ff;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 30px;
-      min-height: 100vh;
-      background: linear-gradient(135deg, #08111c, #121c2d);
-      background-size: cover;
-      color: var(--text);
-      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
-    }
-    .shell {
-      width: 900px;
-      margin: 0 auto;
-      border-radius: 28px;
-      overflow: hidden;
-      border: 1px solid var(--line);
-      background: linear-gradient(180deg, rgba(8,14,22,.94), rgba(8,14,22,.8));
-      box-shadow: 0 24px 70px rgba(0,0,0,.45);
-    }
-    .hero { padding: 24px 28px 18px; border-bottom: 1px solid rgba(255,255,255,.08); }
-    .eyebrow { color: var(--cyan); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; }
-    h1 { margin: 8px 0 10px; font-size: 34px; }
-    .line { color: var(--muted); font-size: 16px; line-height: 1.7; }
-    .boss {
-      padding: 18px 28px 8px;
-    }
-    .bar {
-      height: 18px;
-      border-radius: 999px;
-      background: rgba(255,255,255,.08);
-      overflow: hidden;
-      margin: 12px 0 10px;
-    }
-    .fill {
-      height: 100%;
-      background: linear-gradient(90deg, #64c9ff, #f3c56d);
-    }
-    .stats {
-      display: flex;
+    .boss-stage {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(320px, .85fr);
       gap: 18px;
-      color: var(--muted);
-      font-size: 15px;
-      flex-wrap: wrap;
+      padding: 24px 34px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
     }
-    .rows, .rounds {
-      padding: 18px 28px 28px;
+
+    .boss-card {
+      min-height: 280px;
+      padding: 22px;
+      display: grid;
+      align-content: end;
+      background:
+        radial-gradient(circle at 72% 20%, rgba(255,211,107,.15), transparent 28%),
+        linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.025)),
+        rgba(5, 11, 22, .78);
+    }
+
+    .boss-name {
+      margin: 0 0 12px;
+      font-size: 44px;
+      line-height: 1.03;
+      font-weight: 900;
+      color: #fff8dc;
+      text-shadow: 0 0 28px rgba(255,211,107,.22);
+    }
+
+    .boss-hp {
       display: grid;
       gap: 10px;
     }
-    .row, .round {
-      border-radius: 20px;
-      border: 1px solid rgba(255,255,255,.08);
-      background: rgba(255,255,255,.03);
-      padding: 14px 16px;
+
+    .boss-hp-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-family: "Share Tech Mono", "Fira Code", Consolas, monospace;
     }
-    .row {
+
+    .boss-stats {
       display: grid;
-      grid-template-columns: 60px 72px 1fr 110px;
-      gap: 14px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .damage-board {
+      display: grid;
+      gap: 10px;
+    }
+
+    .damage-row {
+      min-height: 76px;
+      padding: 10px 12px;
+      display: grid;
+      grid-template-columns: 54px 58px minmax(0, 1fr) 90px;
+      gap: 12px;
       align-items: center;
     }
-    .avatar {
+
+    .damage-row .avatar {
       width: 58px;
       height: 58px;
-      border-radius: 16px;
-      object-fit: cover;
-      border: 1px solid rgba(122,230,255,.18);
+      border-radius: 8px;
     }
-    .rank { font-size: 24px; font-weight: 800; color: #f3c56d; text-align: center; }
-    .name { font-size: 18px; font-weight: 700; line-height: 1.2; word-break: break-all; }
-    .event { color: var(--muted); font-size: 14px; line-height: 1.65; margin: 0 0 6px; }
-    .section-title {
-      padding: 0 28px;
-      color: #dfe6fb;
-      font-size: 18px;
-      font-weight: 700;
+
+    .rank {
+      color: var(--gold);
+      font-size: 23px;
+      line-height: 1;
+      font-weight: 900;
+      text-align: center;
+      font-family: "Share Tech Mono", "Fira Code", Consolas, monospace;
+    }
+
+    .damage {
+      text-align: right;
+      color: #fff8dc;
+      font-size: 23px;
+      font-weight: 900;
+      line-height: 1.05;
+    }
+
+    .damage span {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--dim);
+      font-size: 12px;
+      font-weight: 500;
+      font-family: "Share Tech Mono", "Fira Code", Consolas, monospace;
+    }
+
+    .rounds {
+      display: grid;
+      gap: 12px;
+    }
+
+    .round {
+      padding: 14px 16px;
+    }
+
+    .event {
+      margin: 0 0 4px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.68;
+      word-break: break-word;
+    }
+
+    .claim {
+      margin-top: 12px;
+      color: var(--gold);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 1024px) {
+      .boss-stage {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
@@ -95,45 +134,60 @@
   <script>
     window.__ARENA_DATA__ = null;
     const data = window.__ARENA_DATA__ || {};
-    if (data.background) {
-      document.body.style.backgroundImage = `linear-gradient(135deg, rgba(4,9,18,.78), rgba(7,13,20,.92)), url(${data.background})`;
-    }
     const esc = (value) => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
-    const rows = (data.rows || []).map((item) => `
-      <article class="row">
-        <div class="rank">#${esc(item.rank || "")}</div>
-        <img class="avatar" src="${item.avatar || ""}" alt="">
+    const short = (value, len = 14) => {
+      const text = String(value ?? "");
+      return text.length > len ? `${text.slice(0, len - 1)}…` : text;
+    };
+    const pct = Math.max(0, Math.min(100, Math.round(Number(data.boss?.progress || 0) * 100)));
+    const row = (item) => `
+      <article class="row damage-row">
+        <div class="rank">#${esc(item.rank || "-")}</div>
+        <img class="avatar" src="${item.avatar || data.default_avatar || ""}" alt="">
         <div>
-          <div class="name">${esc(item.nickname || "")}</div>
+          <h3 class="name">${esc(short(item.nickname || "未知斗士", 14))}</h3>
+          <div class="meta">累计输出</div>
         </div>
-        <div>伤害<br><b>${esc(item.damage || 0)}</b></div>
+        <div class="damage"><span>DAMAGE</span>${esc(item.damage || 0)}</div>
+      </article>
+    `;
+    const rounds = (data.battle?.rounds || []).slice(0, 6).map((round, index) => `
+      <article class="round">
+        <div class="meta" style="margin-bottom:8px;color:var(--gold);font-family:'Share Tech Mono','Fira Code',Consolas,monospace;">ROUND ${esc(round.round || index + 1)}</div>
+        ${(round.events || []).slice(0, 4).map((event) => `<p class="event">${esc(event)}</p>`).join("")}
       </article>
     `).join("");
-    const rounds = (data.battle?.rounds || []).map((round) => `
-      <section class="round">
-        ${(round.events || []).slice(0, 4).map((event) => `<p class="event">${esc(event)}</p>`).join("")}
-      </section>
-    `).join("");
+    if (data.background) {
+      document.body.style.backgroundImage = `linear-gradient(180deg, rgba(2,6,13,.58), rgba(2,6,13,.96)), url(${data.background})`;
+    }
     document.getElementById("app").innerHTML = `
       <section class="shell">
-        <div class="hero">
-          <div class="eyebrow">Group Arena / Boss</div>
-          <h1>${esc(data.title || "世界 Boss")}</h1>
+        <header class="hero" style="${data.background ? `background-image:linear-gradient(180deg, rgba(2,6,13,.30), rgba(2,6,13,.88)), url(${data.background})` : ""}">
+          <div class="chrome-row"><span class="chrome-dot"></span><span class="eyebrow">GROUP ARENA / WORLD BOSS</span></div>
+          <h1 class="title">${esc(data.title || "世界 Boss")}</h1>
           <div class="line">${esc(data.headline || "")}</div>
-          ${data.claimed_summary ? `<div class="line">已领取：${esc(data.claimed_summary)}</div>` : ""}
+          ${data.claimed_summary ? `<div class="claim">奖励入账：${esc(data.claimed_summary)}</div>` : ""}
+        </header>
+        <div class="boss-stage">
+          <section class="boss-card hud-panel">
+            <div class="eyebrow">TARGET LOCKED</div>
+            <h2 class="boss-name">${esc(data.boss?.name || "未知 Boss")}</h2>
+            <div class="boss-hp">
+              <div class="boss-hp-row"><span>HP CORE</span><b>${esc(data.boss?.hp || 0)} / ${esc(data.boss?.max_hp || 0)}</b></div>
+              <div class="progress"><div style="width:${pct}%"></div></div>
+            </div>
+            <div class="boss-stats">
+              <div class="metric"><span>HP</span><b>${esc(pct)}%</b></div>
+              <div class="metric"><span>ATK</span><b>${esc(data.boss?.attack || 0)}</b></div>
+              <div class="metric"><span>DEF</span><b>${esc(data.boss?.defense || 0)}</b></div>
+            </div>
+          </section>
+          <section class="hud-panel">
+            <h2 class="section-title">伤害榜</h2>
+            <div class="damage-board">${(data.rows || []).slice(0, 5).map(row).join("") || `<div class="empty">暂无伤害记录。</div>`}</div>
+          </section>
         </div>
-        <section class="boss">
-          <div class="name">${esc(data.boss?.name || "")}</div>
-          <div class="bar"><div class="fill" style="width:${Math.round((data.boss?.progress || 0) * 100)}%"></div></div>
-          <div class="stats">
-            <div>HP ${esc(data.boss?.hp || 0)} / ${esc(data.boss?.max_hp || 0)}</div>
-            <div>ATK ${esc(data.boss?.attack || 0)}</div>
-            <div>DEF ${esc(data.boss?.defense || 0)}</div>
-          </div>
-        </section>
-        <div class="section-title">伤害榜</div>
-        <div class="rows">${rows || '<div class="row">暂无记录</div>'}</div>
-        ${rounds ? `<div class="section-title">本次战斗</div><div class="rounds">${rounds}</div>` : ""}
+        ${rounds ? `<section class="section"><h2 class="section-title">本次战斗</h2><div class="rounds">${rounds}</div></section>` : ""}
       </section>
     `;
   </script>

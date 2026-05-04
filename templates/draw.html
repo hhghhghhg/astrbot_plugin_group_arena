@@ -4,78 +4,87 @@
   <meta charset="utf-8">
   <title>Draw</title>
   <style>
-    :root {
-      color-scheme: dark;
-      --text: #edf5ff;
-      --muted: #9ca9bf;
-      --line: rgba(122, 230, 255, .18);
-      --cyan: #7ae6ff;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 30px;
-      min-height: 100vh;
-      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
-      background: linear-gradient(135deg, #08111c, #121c2d);
-      background-size: cover;
-      color: var(--text);
-    }
-    .shell {
-      width: 900px;
-      margin: 0 auto;
-      border-radius: 28px;
-      overflow: hidden;
-      border: 1px solid var(--line);
-      background: linear-gradient(180deg, rgba(8,14,22,.94), rgba(8,14,22,.8));
-      box-shadow: 0 24px 70px rgba(0,0,0,.45);
-    }
-    .hero {
-      padding: 24px 28px 18px;
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      padding: 18px 34px;
       border-bottom: 1px solid rgba(255,255,255,.08);
     }
-    .eyebrow { color: var(--cyan); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; }
-    h1 { margin: 8px 0 10px; font-size: 34px; }
-    .line { color: var(--muted); font-size: 16px; line-height: 1.7; }
-    .summary {
-      display: flex;
-      gap: 18px;
-      padding: 16px 28px 0;
-      color: var(--muted);
-      font-size: 15px;
-    }
-    .grid {
-      padding: 20px 28px 28px;
+
+    .draw-grid {
+      padding: 24px 34px 30px;
       display: grid;
       grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 14px;
+      gap: 12px;
     }
-    .item {
-      min-height: 236px;
-      border-radius: 22px;
-      border: 1px solid rgba(255,255,255,.08);
-      background: rgba(255,255,255,.03);
+
+    .reward {
+      min-height: 226px;
       padding: 14px;
+      position: relative;
+      overflow: hidden;
     }
-    .slot { color: var(--cyan); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
-    .name {
-      margin: 10px 0 8px;
-      font-size: 18px;
-      font-weight: 700;
-      line-height: 1.3;
-      word-break: break-all;
+
+    .reward::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(135deg, color-mix(in srgb, var(--rarity, var(--cyan)) 16%, transparent), transparent 46%);
+      opacity: .72;
     }
-    .main {
-      color: #dfe6fb;
-      font-size: 14px;
-      line-height: 1.55;
+
+    .reward > * { position: relative; z-index: 1; }
+
+    .reward-head {
       margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
     }
+
+    .reward-name {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.22;
+      font-weight: 900;
+      word-break: break-word;
+    }
+
+    .main-stat {
+      margin: 10px 0;
+      color: var(--gold);
+      font-family: "Share Tech Mono", "Fira Code", Consolas, monospace;
+      font-size: 19px;
+      letter-spacing: .04em;
+    }
+
     .affix {
+      margin: 0 0 6px;
       color: var(--muted);
       font-size: 13px;
       line-height: 1.55;
-      margin: 0 0 6px;
+      word-break: break-word;
+    }
+
+    .loot-badge {
+      padding: 5px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.045);
+      color: var(--gold);
+      font-size: 12px;
+      font-family: "Share Tech Mono", "Fira Code", Consolas, monospace;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 1024px) {
+      .summary-strip,
+      .draw-grid {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
@@ -84,30 +93,44 @@
   <script>
     window.__ARENA_DATA__ = null;
     const data = window.__ARENA_DATA__ || {};
-    if (data.background) {
-      document.body.style.backgroundImage = `linear-gradient(135deg, rgba(4,9,18,.78), rgba(7,13,20,.92)), url(${data.background})`;
-    }
     const esc = (value) => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
-    const items = (data.items || []).map((item) => `
-      <article class="item">
-        <div class="slot">${esc(item.rarity || "")} · ${esc(item.slot || "")}</div>
-        <h3 class="name">${esc(item.name || "")}</h3>
-        <div class="main">${esc(item.main_stat_label || "")} +${esc(item.main_stat_value || 0)}</div>
-        ${(item.affixes || []).slice(0, 3).map((affix) => `<p class="affix">${esc(affix)}</p>`).join("")}
+    const short = (value, len = 18) => {
+      const text = String(value ?? "");
+      return text.length > len ? `${text.slice(0, len - 1)}…` : text;
+    };
+    const rarityClass = (value) => `rarity-${String(value || "").replace(/\s+/g, "")}`;
+    const chip = (label, value) => `<div class="metric"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;
+    const item = (entry) => `
+      <article class="reward rarity-border ${rarityClass(entry.rarity)}">
+        <div class="reward-head">
+          <span class="loot-badge">${esc(entry.rarity || "")}</span>
+          <span class="loot-badge">SLOT ${esc(entry.slot || "")}</span>
+        </div>
+        <h3 class="reward-name">${esc(short(entry.name || "", 16))}</h3>
+        <div class="main-stat">${esc(entry.main_stat_label || "")} +${esc(Math.round(Number(entry.main_stat_value || 0)))}</div>
+        ${(entry.affixes || []).slice(0, 3).map((affix) => `<p class="affix">${esc(affix)}</p>`).join("")}
       </article>
-    `).join("");
+    `;
+    if (data.background) {
+      document.body.style.backgroundImage = `linear-gradient(180deg, rgba(2,6,13,.62), rgba(2,6,13,.96)), url(${data.background})`;
+    }
     document.getElementById("app").innerHTML = `
       <section class="shell">
-        <div class="hero">
-          <div class="eyebrow">Group Arena / Draw</div>
-          <h1>${esc(data.title || "抽装备结果")}</h1>
+        <header class="hero" style="${data.background ? `background-image:linear-gradient(180deg, rgba(2,6,13,.34), rgba(2,6,13,.88)), url(${data.background})` : ""}">
+          <div class="chrome-row"><span class="chrome-dot"></span><span class="eyebrow">GROUP ARENA / EQUIPMENT DROP</span></div>
+          <h1 class="title">${esc(data.title || "抽装备结果")}</h1>
           <div class="line">${esc(data.headline || "")}</div>
+        </header>
+        <div class="summary-strip">
+          ${chip("消耗金币", data.cost || 0)}
+          ${chip("剩余金币", data.gold_left || 0)}
+          ${chip("掉落数量", (data.items || []).length || 0)}
+          ${chip("稀有提示", "霓虹掉落")}
         </div>
-        <div class="summary">
-          <div>花费 ${esc(data.cost || 0)} 金币</div>
-          <div>剩余 ${esc(data.gold_left || 0)} 金币</div>
-        </div>
-        <div class="grid">${items}</div>
+        <section class="section">
+          <h2 class="section-title">战利品</h2>
+          <div class="draw-grid">${(data.items || []).slice(0, 10).map(item).join("") || `<div class="empty hud-panel">没有抽到装备。</div>`}</div>
+        </section>
       </section>
     `;
   </script>

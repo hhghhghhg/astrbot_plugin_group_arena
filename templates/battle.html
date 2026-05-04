@@ -4,110 +4,129 @@
   <meta charset="utf-8">
   <title>Battle</title>
   <style>
-    :root {
-      color-scheme: dark;
-      --text: #edf5ff;
-      --muted: #9ca9bf;
-      --cyan: #7ae6ff;
-      --line: rgba(122, 230, 255, .18);
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 30px;
-      min-height: 100vh;
-      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
-      color: var(--text);
-      background: linear-gradient(135deg, #08111d, #121c2d);
-      background-size: cover;
-    }
-    .shell {
-      width: 900px;
-      margin: 0 auto;
-      border-radius: 28px;
-      overflow: hidden;
-      border: 1px solid var(--line);
-      background: linear-gradient(180deg, rgba(8,14,22,.94), rgba(8,14,22,.8));
-      box-shadow: 0 24px 70px rgba(0,0,0,.45);
-    }
-    .hero {
-      padding: 24px 28px 18px;
+    .scoreboard {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 130px minmax(0, 1fr);
+      gap: 16px;
+      align-items: stretch;
+      padding: 24px 34px;
       border-bottom: 1px solid rgba(255,255,255,.08);
     }
-    .eyebrow { color: var(--cyan); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; }
-    h1 { margin: 8px 0 12px; font-size: 34px; }
-    .line { color: var(--muted); font-size: 16px; line-height: 1.7; }
-    .arena {
-      display: grid;
-      grid-template-columns: 1fr 150px 1fr;
-      gap: 16px;
-      padding: 20px 28px;
-      align-items: stretch;
-    }
-    .team {
-      border-radius: 22px;
-      border: 1px solid var(--line);
-      background: rgba(255,255,255,.03);
+
+    .team-panel {
       padding: 16px;
+      min-height: 254px;
     }
-    .vs {
+
+    .side-title {
       display: flex;
       align-items: center;
-      justify-content: center;
-      font-size: 30px;
-      font-weight: 800;
-      color: #f3c56d;
-      text-align: center;
-      line-height: 1.2;
-    }
-    .card {
-      display: grid;
-      grid-template-columns: 76px 1fr;
+      justify-content: space-between;
       gap: 12px;
-      padding: 12px 0;
-      border-bottom: 1px solid rgba(255,255,255,.06);
-    }
-    .card:last-child { border-bottom: 0; }
-    .avatar {
-      width: 76px;
-      height: 76px;
-      border-radius: 18px;
-      object-fit: cover;
-      border: 1px solid rgba(122,230,255,.18);
-    }
-    .name {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 700;
-      word-break: break-all;
-    }
-    .meta {
-      margin-top: 6px;
-      color: var(--muted);
+      margin-bottom: 12px;
+      color: var(--cyan);
+      font-family: "Share Tech Mono", "Fira Code", Consolas, monospace;
+      letter-spacing: .08em;
+      text-transform: uppercase;
       font-size: 13px;
-      line-height: 1.55;
     }
-    .rounds {
-      padding: 0 28px 28px;
+
+    .fighter {
       display: grid;
-      gap: 14px;
+      grid-template-columns: 72px minmax(0, 1fr);
+      gap: 12px;
+      align-items: center;
+      padding: 11px 0;
+      border-top: 1px solid rgba(255,255,255,.07);
     }
+
+    .fighter:first-of-type { border-top: 0; }
+
+    .fighter .avatar {
+      width: 72px;
+      height: 72px;
+      border-radius: 8px;
+    }
+
+    .hp-line {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+      margin-top: 8px;
+    }
+
+    .hp-line .progress {
+      height: 10px;
+    }
+
+    .vs-core {
+      display: grid;
+      place-items: center;
+      min-height: 254px;
+      border: 1px solid rgba(255,211,107,.24);
+      border-radius: 8px;
+      background:
+        radial-gradient(circle at 50% 35%, rgba(255,211,107,.22), transparent 38%),
+        rgba(255,255,255,.035);
+    }
+
+    .result-mark {
+      color: var(--gold);
+      font-size: 30px;
+      line-height: 1.05;
+      font-weight: 900;
+      text-align: center;
+      text-shadow: 0 0 26px rgba(255,211,107,.28);
+    }
+
+    .result-mark small {
+      display: block;
+      margin-top: 8px;
+      color: var(--muted);
+      font-family: "Share Tech Mono", "Fira Code", Consolas, monospace;
+      font-size: 12px;
+      letter-spacing: .14em;
+    }
+
+    .battle-log {
+      display: grid;
+      gap: 12px;
+    }
+
     .round {
-      border-radius: 22px;
-      border: 1px solid rgba(255,255,255,.08);
-      background: rgba(255,255,255,.03);
-      padding: 16px 18px;
+      padding: 15px 16px;
+      overflow: hidden;
     }
-    .round h3 {
-      margin: 0 0 10px;
-      font-size: 18px;
-      color: #dfe6fb;
+
+    .round-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+      color: #f7fbff;
+      font-weight: 900;
     }
+
+    .round-head span {
+      color: var(--gold);
+      font-family: "Share Tech Mono", "Fira Code", Consolas, monospace;
+      letter-spacing: .06em;
+    }
+
     .event {
+      margin: 0;
       color: var(--muted);
       font-size: 14px;
-      line-height: 1.65;
-      margin: 0;
+      line-height: 1.7;
+      word-break: break-word;
+    }
+
+    @media (max-width: 1024px) {
+      .scoreboard {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
@@ -116,41 +135,64 @@
   <script>
     window.__ARENA_DATA__ = null;
     const data = window.__ARENA_DATA__ || {};
-    if (data.background) {
-      document.body.style.backgroundImage = `linear-gradient(135deg, rgba(4,9,18,.78), rgba(7,13,20,.92)), url(${data.background})`;
-    }
     const esc = (value) => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
-    const avatarOf = (item) => item.avatar || data.default_avatar || "";
-    const hpText = (item) => item.max_hp ? `${esc(item.hp || 0)} / ${esc(item.max_hp || 0)}` : esc(item.hp || 0);
-    const renderCard = (item) => `
-      <article class="card">
+    const short = (value, len = 14) => {
+      const text = String(value ?? "");
+      return text.length > len ? `${text.slice(0, len - 1)}…` : text;
+    };
+    const avatarOf = (item) => item?.avatar || data.default_avatar || "";
+    const hpPct = (item) => {
+      const max = Number(item?.max_hp || item?.hp || 1);
+      const hp = Number(item?.hp || 0);
+      return Math.max(0, Math.min(100, Math.round((hp / max) * 100)));
+    };
+    const fighter = (item) => `
+      <article class="fighter">
         <img class="avatar" src="${avatarOf(item)}" alt="">
         <div>
-          <h3 class="name">${esc(item.name || "")}</h3>
-          <div class="meta">${esc(item.rarity || "")} · ${esc(item.job || "")} · ${esc(item.passive || "")}</div>
-          <div class="meta">HP ${hpText(item)} / ATK ${esc(item.atk || 0)} / DEF ${esc(item.defense || 0)} / SPD ${esc(item.speed || 0)}</div>
+          <h3 class="name">${esc(short(item.name))}</h3>
+          <div class="meta">${esc(item.rarity || "")} / ${esc(item.job || "")} / ${esc(item.passive || "")}</div>
+          <div class="hp-line"><div class="progress"><div style="width:${hpPct(item)}%"></div></div><span class="small">${esc(item.hp || 0)}/${esc(item.max_hp || item.hp || 0)}</span></div>
+          <div class="statline" style="margin-top:8px;">
+            <span class="stat-pill">ATK ${esc(item.atk || 0)}</span>
+            <span class="stat-pill">DEF ${esc(item.defense || 0)}</span>
+            <span class="stat-pill">SPD ${esc(item.speed || 0)}</span>
+          </div>
         </div>
       </article>
     `;
-    const rounds = (data.rounds || []).map((round) => `
-      <section class="round">
-        <h3>第 ${esc(round.round)} 回合 · 左 ${esc(round.left_hp)} / 右 ${esc(round.right_hp)}</h3>
-        ${(round.events || []).slice(0, 6).map((event) => `<p class="event">${esc(event)}</p>`).join("")}
+    const team = (side, label) => `
+      <section class="team-panel hud-panel">
+        <div class="side-title"><span>${esc(label)}</span><span>${esc((side?.cards || []).length)} UNIT</span></div>
+        ${(side?.cards || []).slice(0, 3).map(fighter).join("") || `<div class="empty">暂无出战单位</div>`}
       </section>
+    `;
+    const resultText = data.winner === "left" ? "胜利" : data.winner === "right" ? "战败" : "平局";
+    const rounds = (data.rounds || []).slice(0, 6).map((round) => `
+      <article class="round">
+        <div class="round-head"><span>ROUND ${esc(round.round || "-")}</span><b>我方 ${esc(round.left_hp || 0)} / 对方 ${esc(round.right_hp || 0)}</b></div>
+        ${(round.events || []).slice(0, 5).map((event) => `<p class="event">${esc(event)}</p>`).join("")}
+      </article>
     `).join("");
+    if (data.background) {
+      document.body.style.backgroundImage = `linear-gradient(180deg, rgba(2,6,13,.62), rgba(2,6,13,.96)), url(${data.background})`;
+    }
     document.getElementById("app").innerHTML = `
       <section class="shell">
-        <div class="hero">
-          <div class="eyebrow">Group Arena / Battle</div>
-          <h1>${esc(data.title || "挑战战报")}</h1>
+        <header class="hero" style="${data.background ? `background-image:linear-gradient(180deg, rgba(2,6,13,.35), rgba(2,6,13,.88)), url(${data.background})` : ""}">
+          <div class="chrome-row"><span class="chrome-dot"></span><span class="eyebrow">GROUP ARENA / LIVE BATTLE</span></div>
+          <h1 class="title">${esc(data.title || "挑战战报")}</h1>
           <div class="line">${esc(data.line || "")}</div>
+        </header>
+        <div class="scoreboard">
+          ${team(data.left, "YOUR SQUAD")}
+          <div class="vs-core"><div class="result-mark">${esc(resultText)}<small>${esc(data.reward || "RESULT")}</small></div></div>
+          ${team(data.right, "RIVAL SQUAD")}
         </div>
-        <div class="arena">
-          <section class="team">${(data.left?.cards || []).map(renderCard).join("")}</section>
-          <div class="vs">${data.winner === "left" ? "胜利" : data.winner === "right" ? "失利" : "平局"}</div>
-          <section class="team">${(data.right?.cards || []).map(renderCard).join("")}</section>
-        </div>
-        <div class="rounds">${rounds}</div>
+        <section class="section">
+          <h2 class="section-title">战斗回放</h2>
+          <div class="battle-log">${rounds || `<div class="empty hud-panel">没有战斗记录。</div>`}</div>
+        </section>
       </section>
     `;
   </script>

@@ -4,164 +4,163 @@
   <meta charset="utf-8">
   <title>Deck</title>
   <style>
-    :root {
-      color-scheme: dark;
-      --bg: #0a1018;
-      --panel: rgba(10, 16, 26, 0.86);
-      --line: rgba(112, 166, 255, 0.2);
-      --text: #eef5ff;
-      --muted: #9fabc0;
-      --cyan: #79e3ff;
-      --gold: #f3c56d;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 30px;
-      min-height: 100vh;
-      background: linear-gradient(135deg, #08111c, #111b2c);
-      background-size: cover;
-      color: var(--text);
-      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
-    }
-    .shell {
-      width: 900px;
-      margin: 0 auto;
-      border-radius: 32px;
-      overflow: hidden;
-      border: 1px solid rgba(121,227,255,.18);
-      background: linear-gradient(180deg, rgba(8,14,22,.95), rgba(8,14,22,.82));
-      box-shadow: 0 28px 88px rgba(0,0,0,.52);
-    }
-    .topbar {
-      padding: 26px 30px 20px;
-      border-bottom: 1px solid rgba(255,255,255,.08);
-    }
-    .eyebrow { color: var(--cyan); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; }
-    h1 { margin: 8px 0 0; font-size: 36px; line-height: 1.08; }
-    .summary {
+    .status-strip {
       display: grid;
-      grid-template-columns: repeat(6, 1fr);
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: 12px;
-      padding: 18px 30px;
+      padding: 18px 34px;
       border-bottom: 1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.018);
     }
-    .chip {
-      border-radius: 20px;
-      background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.028));
-      border: 1px solid rgba(122,230,255,.12);
-      padding: 12px 14px;
-      min-height: 72px;
-    }
-    .chip span { color: var(--muted); font-size: 13px; }
-    .chip b { display: block; margin-top: 8px; font-size: 22px; color: #fff3cf; }
-    .section {
-      padding: 20px 30px 28px;
-      border-bottom: 1px solid rgba(255,255,255,.08);
-    }
-    .section:last-child { border-bottom: 0; }
-    .section h2 {
-      margin: 0 0 14px;
-      font-size: 18px;
-      color: #dfe8ff;
-    }
-    .grid {
+
+    .team-grid,
+    .card-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 14px;
     }
+
     .card {
-      border-radius: 22px;
-      border: 1px solid rgba(121,227,255,.18);
-      background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.025));
+      min-height: 258px;
       padding: 14px;
-      min-height: 244px;
+      position: relative;
+      overflow: hidden;
     }
+
+    .card::before,
+    .equip::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(135deg, color-mix(in srgb, var(--rarity, var(--cyan)) 18%, transparent), transparent 38%);
+      opacity: .65;
+    }
+
+    .card > *,
+    .equip > * {
+      position: relative;
+      z-index: 1;
+    }
+
     .card-head {
-      display: flex;
+      display: grid;
+      grid-template-columns: 78px minmax(0, 1fr);
       gap: 12px;
       align-items: center;
       margin-bottom: 12px;
     }
-    .avatar {
-      width: 72px;
-      height: 72px;
-      border-radius: 18px;
-      object-fit: cover;
-      border: 1px solid rgba(121,227,255,.28);
-      flex: 0 0 auto;
+
+    .portrait {
+      width: 78px;
+      height: 78px;
+      border-radius: 8px;
     }
-    .name {
-      font-size: 18px;
-      font-weight: 700;
-      line-height: 1.2;
-      margin: 0;
-      word-break: break-all;
-    }
-    .meta {
-      color: var(--muted);
+
+    .number {
+      display: inline-flex;
+      margin-bottom: 6px;
+      color: var(--gold);
+      font-family: "Share Tech Mono", "Fira Code", Consolas, monospace;
       font-size: 13px;
-      margin-top: 6px;
-      line-height: 1.45;
+      font-weight: 800;
+      letter-spacing: .08em;
     }
+
     .tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 12px;
+      min-height: 60px;
+      margin: 12px 0;
     }
-    .tag {
-      max-width: 120px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      border-radius: 999px;
-      padding: 5px 9px;
-      font-size: 12px;
-      background: rgba(121,227,255,.08);
-      border: 1px solid rgba(121,227,255,.22);
-      color: var(--cyan);
-    }
-    .stats {
+
+    .stat-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-      font-size: 13px;
-      color: var(--muted);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 7px;
     }
-    .equip-list, .log-list {
+
+    .stat {
+      padding: 8px 6px;
+      border: 1px solid rgba(255,255,255,.07);
+      border-radius: 8px;
+      background: rgba(255,255,255,.045);
+      text-align: center;
+      font-family: "Share Tech Mono", "Fira Code", Consolas, monospace;
+    }
+
+    .stat span {
+      display: block;
+      color: var(--dim);
+      font-size: 11px;
+    }
+
+    .stat b {
+      display: block;
+      margin-top: 4px;
+      font-size: 15px;
+      color: #fff;
+    }
+
+    .equip-grid {
       display: grid;
-      gap: 10px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
     }
+
     .equip {
-      border-radius: 18px;
-      padding: 14px 16px;
-      border: 1px solid rgba(255,255,255,.08);
-      background: rgba(255,255,255,.03);
+      min-height: 132px;
+      padding: 14px;
+      position: relative;
+      overflow: hidden;
     }
-    .equip b { display: block; font-size: 17px; line-height: 1.25; margin-bottom: 6px; }
-    .equip small { color: var(--muted); display: block; line-height: 1.55; }
-    .detail {
+
+    .equip-title {
+      margin: 0 0 8px;
+      font-size: 17px;
+      line-height: 1.25;
+      font-weight: 900;
+      word-break: break-word;
+    }
+
+    .detail-layout {
       display: grid;
-      grid-template-columns: 320px 1fr;
+      grid-template-columns: 320px minmax(0, 1fr);
       gap: 18px;
     }
-    .detail-side {
-      border-radius: 24px;
-      border: 1px solid rgba(121,227,255,.18);
-      background: rgba(255,255,255,.035);
-      padding: 18px;
-    }
-    .detail-side .avatar {
+
+    .detail-portrait {
       width: 100%;
-      height: 260px;
-      border-radius: 22px;
+      height: 300px;
+      border-radius: 8px;
       margin-bottom: 14px;
     }
-    .empty {
-      color: var(--muted);
-      font-size: 15px;
-      padding: 18px 0;
+
+    .log-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .codex-row {
+      min-height: 118px;
+      padding: 14px;
+      display: grid;
+      grid-template-columns: 72px minmax(0, 1fr) auto;
+      gap: 13px;
+      align-items: center;
+    }
+
+    .codex-row .portrait {
+      width: 72px;
+      height: 72px;
+    }
+
+    @media (max-width: 1024px) {
+      .status-strip,
+      .team-grid,
+      .card-grid,
+      .equip-grid,
+      .detail-layout {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
@@ -170,95 +169,129 @@
   <script>
     window.__ARENA_DATA__ = null;
     const data = window.__ARENA_DATA__ || {};
-    if (data.background) {
-      document.body.style.backgroundImage = `linear-gradient(135deg, rgba(4,9,18,.78), rgba(7,13,20,.92)), url(${data.background})`;
-    }
     const esc = (value) => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
-    const avatarOf = (item) => item.avatar || data.default_avatar || "";
-    const chip = (label, value) => `<div class="chip"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;
-    const card = (item) => `
-      <article class="card">
-        <div class="card-head">
-          <img class="avatar" src="${avatarOf(item)}" alt="">
-          <div>
-            <h3 class="name">${esc(item.name || "")}</h3>
-            <div class="meta">序号 #${esc(item.display_no || "-")} · ${esc(item.rarity || "")} · ${esc(item.job || "")}</div>
-            <div class="meta">${esc(item.passive || "")}</div>
-          </div>
-        </div>
-        <div class="tags">${(item.tags || []).map((tag) => `<span class="tag">${esc(tag)}</span>`).join("")}</div>
-        <div class="stats">
-          <div>HP ${esc(item.hp || 0)}</div>
-          <div>ATK ${esc(item.atk || 0)}</div>
-          <div>DEF ${esc(item.defense || 0)}</div>
-          <div>SPD ${esc(item.speed || 0)}</div>
-        </div>
-      </article>
-    `;
-    const equipment = (item) => `
-      <article class="equip">
-        <b>序号 #${esc(item.display_no || "-")} · ${esc(item.name || "")} · ${esc(item.slot || "")} · ${esc(item.rarity || "")} +${esc(item.level || 0)}</b>
-        <small>${esc(item.main_stat_label || "")} +${esc(item.main_stat_value || 0)}</small>
-        <small>${esc((item.affixes || []).join(" / "))}</small>
-      </article>
-    `;
-    const summary = `
-      <div class="summary">
-        ${chip("金币", data.player?.gold || 0)}
-        ${chip("零件", data.player?.scrap || 0)}
-        ${chip("赛季分", data.player?.season_points || 0)}
-        ${chip("胜场", data.player?.wins || 0)}
-        ${chip("败场", data.player?.losses || 0)}
-        ${chip("连胜", data.player?.streak || 0)}
+    const intText = (value) => String(Math.round(Number(value || 0)));
+    const avatarOf = (item) => item?.avatar || data.default_avatar || "";
+    const rarityClass = (value) => `rarity-${String(value || "").replace(/\s+/g, "")}`;
+    const short = (value, len = 16) => {
+      const text = String(value ?? "");
+      return text.length > len ? `${text.slice(0, len - 1)}…` : text;
+    };
+    const metric = (label, value) => `<div class="metric"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;
+    const stats = (item) => `
+      <div class="stat-grid">
+        <div class="stat"><span>HP</span><b>${esc(item.hp || 0)}</b></div>
+        <div class="stat"><span>ATK</span><b>${esc(item.atk || 0)}</b></div>
+        <div class="stat"><span>DEF</span><b>${esc(item.defense || 0)}</b></div>
+        <div class="stat"><span>SPD</span><b>${esc(item.speed || 0)}</b></div>
       </div>
     `;
-    const team = (data.team || []).length ? `<section class="section"><h2>当前队伍</h2><div class="grid">${(data.team || []).map(card).join("")}</div></section>` : "";
-    const deck = `<section class="section"><h2>持有卡片</h2><div class="grid">${(data.cards || []).map(card).join("")}</div></section>`;
-    const inventory = (data.inventory || []).length ? `<section class="section"><h2>装备背包</h2><div class="log-list">${(data.inventory || []).map(equipment).join("")}</div></section>` : `<section class="section"><div class="empty">没有装备。</div></section>`;
-    const codexRows = (data.codex?.rows || []).map((row) => `
-      <article class="card">
+    const tags = (item) => `<div class="chip-row tags">${(item.tags || []).slice(0, 4).map((tag) => `<span class="tag">${esc(short(tag, 8))}</span>`).join("")}</div>`;
+    const card = (item, compact = false) => `
+      <article class="card rarity-border ${rarityClass(item.rarity)}">
         <div class="card-head">
-          <img class="avatar" src="${avatarOf(row)}" alt="">
+          <img class="avatar portrait" src="${avatarOf(item)}" alt="">
           <div>
-            <h3 class="name">${esc(row.name || "")}</h3>
-            <div class="meta">来源 QQ ${esc(row.source_user_id || "")}</div>
-            <div class="meta">已抓到 ${esc(row.count || 0)} 次</div>
+            <span class="number">NO.${esc(item.display_no || "-")}</span>
+            <h3 class="name">${esc(short(item.name, 14))}</h3>
+            <div class="meta">${esc(item.rarity || "")} / ${esc(item.job || "")} / Lv.${esc(item.level || 1)}</div>
+            <div class="meta">${esc(short(item.passive || "", 18))}</div>
           </div>
         </div>
+        ${compact ? "" : tags(item)}
+        ${stats(item)}
       </article>
-    `).join("");
-    const codex = `<section class="section"><h2>图鉴</h2><div class="grid">${codexRows}</div></section>`;
+    `;
+    const equip = (item) => `
+      <article class="equip rarity-border ${rarityClass(item.rarity)}">
+        <div class="number">EQ.${esc(item.display_no || "-")} / +${esc(item.level || 0)}</div>
+        <h3 class="equip-title">${esc(short(item.name || "", 18))}</h3>
+        <div class="meta">${esc(item.rarity || "")} / ${esc(item.slot || "")}</div>
+        <div class="meta">${esc(item.main_stat_label || "")} +${esc(intText(item.main_stat_value))}</div>
+        <div class="small">${esc((item.affixes || []).slice(0, 2).join(" / "))}</div>
+      </article>
+    `;
+    const player = data.player || {};
+    const status = `
+      <div class="status-strip">
+        ${metric("金币", player.gold || 0)}
+        ${metric("零件", player.scrap || 0)}
+        ${metric("赛季分", player.season_points || 0)}
+        ${metric("胜场", player.wins || 0)}
+        ${metric("败场", player.losses || 0)}
+        ${metric("连胜", player.streak || 0)}
+      </div>
+    `;
+    const team = `
+      <section class="section">
+        <h2 class="section-title">出战小队</h2>
+        ${(data.team || []).length ? `<div class="team-grid">${(data.team || []).slice(0, 3).map((item) => card(item, true)).join("")}</div>` : `<div class="empty hud-panel">还没有设置出战卡。</div>`}
+      </section>
+    `;
+    const deck = `
+      <section class="section">
+        <h2 class="section-title">卡组仓库</h2>
+        ${(data.cards || []).length ? `<div class="card-grid">${(data.cards || []).slice(0, 9).map((item) => card(item)).join("")}</div>` : `<div class="empty hud-panel">还没有卡。</div>`}
+      </section>
+    `;
+    const inventory = `
+      <section class="section">
+        <h2 class="section-title">装备仓库</h2>
+        ${(data.inventory || []).length ? `<div class="equip-grid">${(data.inventory || []).slice(0, 9).map(equip).join("")}</div>` : `<div class="empty hud-panel">背包里还没有装备。</div>`}
+      </section>
+    `;
     const detail = data.detail ? `
       <section class="section">
-        <h2>卡详情</h2>
-        <div class="detail">
-          <div class="detail-side">
-            <img class="avatar" src="${avatarOf(data.detail)}" alt="">
-            <h3 class="name">${esc(data.detail.name || "")}</h3>
-            <div class="meta">序号 #${esc(data.detail.display_no || "-")} · ${esc(data.detail.rarity || "")} · ${esc(data.detail.job || "")}</div>
-            <div class="meta">${esc(data.detail.passive_text || "")}</div>
-            <div class="tags">${(data.detail.tags || []).map((tag) => `<span class="tag">${esc(tag)}</span>`).join("")}</div>
+        <h2 class="section-title">卡牌档案</h2>
+        <div class="detail-layout">
+          <div class="hud-panel rarity-border ${rarityClass(data.detail.rarity)}">
+            <img class="avatar detail-portrait" src="${avatarOf(data.detail)}" alt="">
+            <span class="number">NO.${esc(data.detail.display_no || "-")}</span>
+            <h3 class="name">${esc(short(data.detail.name, 18))}</h3>
+            <div class="meta">${esc(data.detail.rarity || "")} / ${esc(data.detail.job || "")} / Lv.${esc(data.detail.level || 1)} / ★${esc(data.detail.star || 1)}</div>
+            ${tags(data.detail)}
+            <div class="small">${esc(data.detail.passive_text || data.detail.passive || "")}</div>
           </div>
           <div class="log-list">
-            ${equipment({ name: "基础属性", slot: "面板", rarity: "-", level: data.detail.level || 1, main_stat_label: "HP / ATK / DEF / SPD", main_stat_value: `${data.detail.hp || 0} / ${data.detail.atk || 0} / ${data.detail.defense || 0} / ${data.detail.speed || 0}`, affixes: [] })}
-            ${(data.detail.equipped || []).map(equipment).join("")}
+            <div class="hud-panel">
+              <h3 class="section-title">战斗面板</h3>
+              ${stats(data.detail)}
+            </div>
+            ${(data.detail.equipped || []).length ? (data.detail.equipped || []).map(equip).join("") : `<div class="empty hud-panel">暂无已装备物品。</div>`}
           </div>
         </div>
       </section>
-    ` : "";
+    ` : `<section class="section"><div class="empty hud-panel">没有找到这张卡。</div></section>`;
+    const codexRows = ((data.codex || {}).rows || []).map((item) => `
+      <article class="row codex-row">
+        <img class="avatar portrait" src="${avatarOf(item)}" alt="">
+        <div>
+          <h3 class="name">${esc(short(item.name, 16))}</h3>
+          <div class="meta">来源 ${esc(item.source_user_id || "")}</div>
+        </div>
+        <div class="metric"><span>捕获</span><b>${esc(item.count || 0)}</b></div>
+      </article>
+    `).join("");
+    const codex = `
+      <section class="section">
+        <h2 class="section-title">群友图鉴</h2>
+        ${codexRows ? `<div class="grid">${codexRows}</div>` : `<div class="empty hud-panel">图鉴还是空的。</div>`}
+      </section>
+    `;
     const mode = data.mode || "deck";
-    let body = "";
-    if (mode === "detail") body = detail;
-    else if (mode === "inventory") body = inventory;
-    else if (mode === "codex") body = codex;
-    else body = `${team}${deck}`;
+    const modeLabel = mode === "inventory" ? "Equipment Vault" : mode === "detail" ? "Card Profile" : mode === "codex" ? "Codex" : "Squad Panel";
+    const body = mode === "inventory" ? inventory : mode === "detail" ? detail : mode === "codex" ? codex : `${team}${deck}`;
+    if (data.background) {
+      document.body.style.backgroundImage = `linear-gradient(180deg, rgba(2,6,13,.70), rgba(2,6,13,.96)), url(${data.background})`;
+    }
     document.getElementById("app").innerHTML = `
       <section class="shell">
-        <div class="topbar">
-          <div class="eyebrow">Group Arena / Panel</div>
-          <h1>${esc(data.title || "面板")}</h1>
-        </div>
-        ${summary}
+        <header class="hero compact" style="${data.background ? `background-image:linear-gradient(180deg, rgba(2,6,13,.42), rgba(2,6,13,.88)), url(${data.background})` : ""}">
+          <div class="chrome-row"><span class="chrome-dot"></span><span class="eyebrow">GROUP ARENA / ${esc(modeLabel)}</span></div>
+          <h1 class="title">${esc(data.title || "斗兽场面板")}</h1>
+          <div class="line">${esc(player.nickname || "")} 的战斗资产</div>
+        </header>
+        ${status}
         ${body}
       </section>
     `;

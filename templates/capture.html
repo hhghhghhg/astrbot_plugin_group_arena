@@ -4,164 +4,312 @@
   <meta charset="utf-8">
   <title>Capture</title>
   <style>
-    :root {
-      color-scheme: dark;
-      --bg: #0b1018;
-      --panel: rgba(8, 14, 24, 0.84);
-      --line: rgba(120, 168, 255, 0.28);
-      --text: #eff5ff;
-      --muted: #a6b3c8;
-      --gold: #f3c56d;
-      --cyan: #79e3ff;
+    .capture-shell {
+      --capture-accent: #75e7ff;
     }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
-      background: linear-gradient(135deg, #08101b, #10192a);
+
+    .capture-hero {
+      min-height: 210px;
       background-size: cover;
-      color: var(--text);
-      padding: 36px;
+      background-position: center;
     }
-    .shell {
-      width: 888px;
-      margin: 0 auto;
-      border: 1px solid var(--line);
-      border-radius: 28px;
-      background: linear-gradient(180deg, rgba(8,14,24,.92), rgba(8,14,24,.72));
-      box-shadow: 0 24px 70px rgba(0, 0, 0, .45);
-      overflow: hidden;
-    }
-    .hero {
-      display: grid;
-      grid-template-columns: 356px 1fr;
-      gap: 28px;
-      padding: 34px;
-    }
-    .card {
-      border-radius: 26px;
-      min-height: 610px;
-      padding: 20px;
-      border: 1px solid rgba(121, 227, 255, 0.35);
-      background: linear-gradient(180deg, rgba(16, 24, 40, 0.92), rgba(8, 14, 24, 0.88));
-      position: relative;
-      overflow: hidden;
-    }
-    .card::after {
-      content: "";
-      position: absolute;
-      inset: auto -12% -32% auto;
-      width: 220px;
-      height: 220px;
-      background: radial-gradient(circle, rgba(121,227,255,.24), rgba(121,227,255,0));
-      pointer-events: none;
-    }
-    .badge {
+
+    .capture-chip {
       display: inline-flex;
-      padding: 8px 14px;
-      border-radius: 999px;
-      border: 1px solid rgba(243, 197, 109, .42);
-      color: var(--gold);
-      font-size: 14px;
-      letter-spacing: .04em;
-      background: rgba(243, 197, 109, .08);
-    }
-    .avatar {
-      width: 236px;
-      height: 236px;
-      margin: 28px auto 18px;
-      border-radius: 24px;
-      object-fit: cover;
-      display: block;
-      border: 1px solid rgba(121, 227, 255, .35);
-      box-shadow: 0 18px 44px rgba(0, 0, 0, .35);
-    }
-    .name {
-      text-align: center;
-      font-size: 30px;
-      font-weight: 700;
-      line-height: 1.2;
-      margin: 0;
-      word-break: break-all;
-    }
-    .meta {
-      text-align: center;
-      margin-top: 10px;
-      color: var(--muted);
-      font-size: 15px;
-    }
-    .tags {
-      display: flex;
+      align-items: center;
       gap: 8px;
-      justify-content: center;
-      flex-wrap: wrap;
-      margin-top: 18px;
-    }
-    .tag {
+      min-height: 30px;
       padding: 6px 10px;
       border-radius: 999px;
-      background: rgba(121, 227, 255, .08);
-      border: 1px solid rgba(121, 227, 255, .28);
-      color: var(--cyan);
-      font-size: 13px;
-      max-width: 110px;
-      overflow: hidden;
+      border: 1px solid rgba(117,231,255,.24);
+      background: rgba(117,231,255,.08);
+      color: #a8efff;
+      font-family: "Share Tech Mono", "Fira Code", Consolas, monospace;
+      font-size: 12px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
       white-space: nowrap;
-      text-overflow: ellipsis;
     }
-    .stats {
-      margin-top: 24px;
+
+    .capture-strip {
+      padding: 18px 34px 0;
+    }
+
+    .capture-strip-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 12px;
     }
-    .stat {
-      border: 1px solid rgba(255,255,255,.08);
-      border-radius: 18px;
+
+    .mini-card {
+      min-height: 76px;
       padding: 12px 14px;
-      background: rgba(255,255,255,.03);
+      border-radius: 8px;
+      border: 1px solid rgba(117,231,255,.16);
+      background: rgba(255,255,255,.04);
     }
-    .stat b { display: block; font-size: 24px; margin-top: 6px; }
-    .eyebrow {
-      color: var(--cyan);
-      font-size: 14px;
-      letter-spacing: .14em;
+
+    .mini-card span {
+      display: block;
+      color: var(--dim);
+      font-family: "Share Tech Mono", "Fira Code", Consolas, monospace;
+      font-size: 12px;
+      letter-spacing: .08em;
       text-transform: uppercase;
-      margin-bottom: 14px;
     }
-    .headline {
-      font-size: 46px;
-      line-height: 1.04;
-      font-weight: 800;
-      margin: 0 0 18px;
+
+    .mini-card b {
+      display: block;
+      margin-top: 7px;
+      color: #fff7db;
+      font-size: 22px;
+      line-height: 1.08;
     }
-    .copy {
-      color: var(--muted);
-      font-size: 18px;
-      line-height: 1.75;
-      margin: 0 0 26px;
+
+    .capture-stage {
+      padding: 20px 34px 34px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(320px, .9fr);
+      gap: 18px;
+      align-items: start;
     }
-    .panel {
-      border: 1px solid rgba(255,255,255,.08);
-      border-radius: 22px;
-      padding: 20px 22px;
-      background: rgba(255,255,255,.03);
-      margin-bottom: 16px;
+
+    .reveal-card,
+    .info-panel {
+      border: 1px solid rgba(117,231,255,.18);
+      border-radius: 8px;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.025)),
+        rgba(5,11,22,.76);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.045);
+      overflow: hidden;
     }
-    .panel h3 {
-      margin: 0 0 10px;
-      font-size: 18px;
+
+    .reveal-frame {
+      position: relative;
+      min-height: 720px;
+      display: flex;
+      flex-direction: column;
+      background:
+        radial-gradient(circle at 50% 12%, rgba(117,231,255,.18), transparent 28%),
+        radial-gradient(circle at 75% 8%, rgba(240,105,255,.14), transparent 22%),
+        linear-gradient(180deg, rgba(9,16,30,.96), rgba(4,8,16,.98));
     }
-    .passive {
-      color: #dfe6f7;
-      font-size: 17px;
-      line-height: 1.7;
+
+    .reveal-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.03), transparent 30%, rgba(0,0,0,.34)),
+        linear-gradient(90deg, transparent 0%, rgba(117,231,255,.07) 50%, transparent 100%);
+      mix-blend-mode: screen;
+    }
+
+    .reveal-badge {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      z-index: 2;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 30px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(117,231,255,.24);
+      background: rgba(7,13,24,.82);
+      color: var(--cyan);
+      font-family: "Share Tech Mono", "Fira Code", Consolas, monospace;
+      font-size: 12px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .reveal-rarity {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      z-index: 2;
+      display: inline-flex;
+      align-items: center;
+      min-height: 30px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,211,107,.24);
+      background: rgba(7,13,24,.82);
+      color: #ffd36b;
+      font-family: "Share Tech Mono", "Fira Code", Consolas, monospace;
+      font-size: 12px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .reveal-media {
+      flex: 1;
+      display: grid;
+      place-items: center;
+      padding: 78px 22px 16px;
+    }
+
+    .portrait-wrap {
+      width: min(100%, 520px);
+      aspect-ratio: 4 / 5;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid rgba(117,231,255,.24);
+      background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02)), #050a13;
+      box-shadow:
+        0 28px 70px rgba(0,0,0,.52),
+        0 0 0 1px rgba(255,255,255,.02) inset;
+    }
+
+    .portrait-wrap img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center top;
+      filter: saturate(1.06) contrast(1.04);
+    }
+
+    .reveal-caption {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 14px;
+      align-items: end;
+      padding: 16px 18px 18px;
+      border-top: 1px solid rgba(255,255,255,.08);
+      background: rgba(4,8,16,.88);
+    }
+
+    .portrait-name {
       margin: 0;
+      font-size: 30px;
+      line-height: 1.06;
+      font-weight: 900;
+      color: #fff7e1;
     }
-    .pool {
+
+    .portrait-meta {
+      margin-top: 7px;
       color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .tag-chip {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(117,231,255,.18);
+      background: rgba(117,231,255,.08);
+      color: #a8efff;
+      font-size: 12px;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .info-stack {
+      display: grid;
+      gap: 12px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .panel-head h2 {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.2;
+      color: #f7fbff;
+    }
+
+    .panel-head small {
+      color: var(--dim);
+      font-family: "Share Tech Mono", "Fira Code", Consolas, monospace;
+      font-size: 12px;
+      letter-spacing: .08em;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .stat-tile {
+      min-height: 92px;
+      padding: 14px 14px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(117,231,255,.12);
+      background: rgba(255,255,255,.04);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .stat-tile span {
+      color: var(--dim);
+      font-family: "Share Tech Mono", "Fira Code", Consolas, monospace;
+      font-size: 12px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .stat-tile b {
+      color: #fff7db;
+      font-size: 34px;
+      line-height: 1;
+      font-weight: 900;
+    }
+
+    .passive-block {
+      color: #dfe9ff;
       font-size: 15px;
+      line-height: 1.75;
+    }
+
+    .passive-note {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .summary-line {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 1024px) {
+      .capture-strip-grid,
+      .capture-stage {
+        grid-template-columns: 1fr;
+      }
+
+      .reveal-caption {
+        grid-template-columns: 1fr;
+      }
+
+      .tag-row {
+        justify-content: flex-start;
+      }
     }
   </style>
 </head>
@@ -171,42 +319,108 @@
     window.__ARENA_DATA__ = null;
     const data = window.__ARENA_DATA__ || {};
     const esc = (value) => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
-    const tags = (data.card?.tags || []).map((tag) => `<span class="tag">${esc(tag)}</span>`).join("");
-    const stat = (label, value) => `<div class="stat"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;
+    const short = (value, len = 14) => {
+      const text = String(value ?? "");
+      return text.length > len ? `${text.slice(0, len - 1)}…` : text;
+    };
+    const avatar = data.card?.avatar || data.default_avatar || "";
+    const tags = (data.card?.tags || []).slice(0, 4).map((tag) => `<span class="tag-chip">${esc(tag)}</span>`).join("");
+    const stats = [
+      ["HP", data.card?.hp || 0],
+      ["ATK", data.card?.atk || 0],
+      ["DEF", data.card?.defense || 0],
+      ["SPD", data.card?.speed || 0],
+    ].map(([label, value]) => `
+      <div class="stat-tile">
+        <span>${esc(label)}</span>
+        <b>${esc(value)}</b>
+      </div>
+    `).join("");
+    const accentText = {
+      "普通": "COMMON",
+      "稀有": "RARE",
+      "史诗": "EPIC",
+      "传说": "LEGEND",
+    }[data.card?.rarity] || "REVEAL";
+    const summary = [
+      ["来源", data.card?.source_name || ""],
+      ["稀有度", data.card?.rarity || ""],
+      ["职业", data.card?.job || ""],
+      ["活跃池", data.pool_size || 0],
+    ].map(([label, value]) => `
+      <article class="mini-card">
+        <span>${esc(label)}</span>
+        <b>${esc(value)}</b>
+      </article>
+    `).join("");
     if (data.background) {
-      document.body.style.backgroundImage = `linear-gradient(135deg, rgba(4,9,18,.78), rgba(7,13,20,.92)), url(${data.background})`;
+      document.body.style.backgroundImage = `linear-gradient(180deg, rgba(2,6,13,.62), rgba(2,6,13,.96)), url(${data.background})`;
     }
     document.getElementById("app").innerHTML = `
-      <section class="shell">
-        <div class="hero">
-          <article class="card">
-            <span class="badge">${esc(data.card?.rarity || "")} · ${esc(data.card?.job || "")}</span>
-            <img class="avatar" src="${data.card?.avatar || ""}" alt="">
-            <h2 class="name">${esc(data.card?.name || "")}</h2>
-            <div class="meta">ID ${esc(data.card?.id || "")} · ${esc(data.card?.passive || "")}</div>
-            <div class="tags">${tags}</div>
-            <div class="stats">
-              ${stat("HP", data.card?.hp || 0)}
-              ${stat("ATK", data.card?.atk || 0)}
-              ${stat("DEF", data.card?.defense || 0)}
-              ${stat("SPD", data.card?.speed || 0)}
+      <section class="shell capture-shell">
+        <header class="hero capture-hero" style="${data.background ? `background-image:linear-gradient(180deg, rgba(2,6,13,.28), rgba(2,6,13,.90)), url(${data.background})` : ""}">
+          <div class="chrome-row">
+            <span class="chrome-dot"></span>
+            <span class="eyebrow">GROUP ARENA / CAPTURE</span>
+            <span class="capture-chip">${esc(accentText)}</span>
+          </div>
+          <h1 class="title">${esc(data.title || "抓群友")}</h1>
+          <div class="line">${esc(data.headline || "今天群里最倒霉的人，被你抽中了。")}</div>
+        </header>
+        <section class="capture-strip">
+          <div class="capture-strip-grid">
+            ${summary}
+          </div>
+        </section>
+        <section class="capture-stage">
+          <article class="reveal-card">
+            <div class="reveal-frame">
+              <div class="reveal-badge">NO. ${esc(data.card?.display_no || "-")}</div>
+              <div class="reveal-rarity">${esc(data.card?.rarity || "")}</div>
+              <div class="reveal-overlay"></div>
+              <div class="reveal-media">
+                <div class="portrait-wrap">
+                  <img src="${avatar}" alt="">
+                </div>
+              </div>
+              <div class="reveal-caption">
+                <div>
+                  <h2 class="portrait-name">${esc(short(data.card?.name || "", 18))}</h2>
+                  <div class="portrait-meta">
+                    ${esc(data.card?.job || "")} · ${esc(data.card?.passive || "")} · ${esc(data.card?.level || 1)} Lv.
+                  </div>
+                </div>
+                <div class="tag-row">${tags}</div>
+              </div>
             </div>
           </article>
-          <div>
-            <div class="eyebrow">Group Arena / Capture</div>
-            <h1 class="headline">抓到了新卡。</h1>
-            <p class="copy">${esc(data.headline || "")}</p>
-            <section class="panel">
-              <h3>被动</h3>
-              <p class="passive">${esc(data.card?.passive_text || "")}</p>
-            </section>
-            <section class="panel">
-              <h3>标签</h3>
-              <p class="passive">${esc((data.card?.tags || []).join(" / "))}</p>
-            </section>
-            <div class="pool">本次抓取池人数：${esc(data.pool_size || 0)}</div>
+          <div class="info-stack">
+            <article class="info-panel">
+              <div class="panel-head">
+                <h2>属性波形</h2>
+                <small>${esc(data.card?.rarity || "")}</small>
+              </div>
+              <div class="stat-grid">
+                ${stats}
+              </div>
+            </article>
+            <article class="info-panel">
+              <div class="panel-head">
+                <h2>核心被动</h2>
+                <small>GET</small>
+              </div>
+              <div class="passive-block">${esc(data.card?.passive_text || "")}</div>
+              <div class="passive-note">抽中后就会锁进你的牌库，等着上场。</div>
+            </article>
+            <article class="info-panel">
+              <div class="panel-head">
+                <h2>识别标签</h2>
+                <small>${esc(data.pool_size || 0)} POOL</small>
+              </div>
+              <div class="tag-row" style="justify-content:flex-start;">${tags || '<span class="summary-line">暂无标签</span>'}</div>
+            </article>
           </div>
-        </div>
+        </section>
       </section>
     `;
   </script>

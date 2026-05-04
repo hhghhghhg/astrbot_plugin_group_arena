@@ -4,107 +4,77 @@
   <meta charset="utf-8">
   <title>Activity</title>
   <style>
-    :root {
-      color-scheme: dark;
-      --text: #edf5ff;
-      --muted: #9ca9bf;
-      --line: rgba(122, 230, 255, .18);
-      --cyan: #7ae6ff;
-      --gold: #f3c56d;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 30px;
-      min-height: 100vh;
-      background: linear-gradient(135deg, #08111c, #121c2d);
-      background-size: cover;
-      color: var(--text);
-      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
-    }
-    .shell {
-      width: 900px;
-      margin: 0 auto;
-      border-radius: 32px;
-      overflow: hidden;
-      border: 1px solid rgba(121,227,255,.18);
-      background: linear-gradient(180deg, rgba(8,14,22,.95), rgba(8,14,22,.82));
-      box-shadow: 0 28px 88px rgba(0,0,0,.52);
-    }
-    .hero {
-      padding: 26px 30px 20px;
-      border-bottom: 1px solid rgba(255,255,255,.08);
-    }
-    .eyebrow { color: var(--cyan); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; }
-    h1 { margin: 8px 0 12px; font-size: 36px; line-height: 1.1; }
-    .line { color: var(--muted); font-size: 17px; line-height: 1.7; }
-    .summary {
+    .summary-strip {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 12px;
-      padding: 18px 30px;
+      padding: 18px 34px;
       border-bottom: 1px solid rgba(255,255,255,.08);
     }
-    .chip {
-      border-radius: 20px;
-      background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.028));
-      border: 1px solid rgba(122,230,255,.12);
-      padding: 13px 14px;
-      min-height: 72px;
-    }
-    .chip span { color: var(--muted); font-size: 13px; }
-    .chip b { display: block; margin-top: 8px; font-size: 23px; color: #fff3cf; }
+
     .content {
-      padding: 22px 30px 30px;
+      padding: 22px 34px 30px;
       display: grid;
       gap: 14px;
     }
-    .rewards {
+
+    .reward-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 12px;
     }
-    .reward, .card, .equip {
-      border-radius: 20px;
-      border: 1px solid rgba(255,255,255,.08);
-      background: rgba(255,255,255,.035);
+
+    .reward-box,
+    .activity-card {
+      min-height: 92px;
+      padding: 14px;
     }
-    .reward {
-      padding: 16px;
-      min-height: 86px;
+
+    .reward-box b {
+      display: block;
+      margin-top: 8px;
+      font-size: 20px;
+      line-height: 1.2;
+      color: #fff5d5;
     }
-    .reward span { color: var(--muted); font-size: 13px; }
-    .reward b { display: block; margin-top: 8px; font-size: 20px; color: var(--gold); line-height: 1.25; word-break: break-all; }
-    .cards {
+
+    .card-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 12px;
     }
-    .card {
-      padding: 13px;
+
+    .activity-card {
       display: grid;
-      grid-template-columns: 64px 1fr;
+      grid-template-columns: 64px minmax(0, 1fr);
       gap: 11px;
-      min-height: 94px;
+      align-items: center;
     }
-    .avatar {
+
+    .activity-avatar {
       width: 64px;
       height: 64px;
-      border-radius: 16px;
-      object-fit: cover;
-      border: 1px solid rgba(122,230,255,.22);
+      border-radius: 8px;
     }
-    .name { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.25; word-break: break-all; }
-    .meta { margin-top: 6px; color: var(--muted); font-size: 13px; line-height: 1.45; }
-    .equip {
-      padding: 15px 16px;
+
+    .activity-name {
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.22;
+      font-weight: 900;
+      word-break: break-word;
     }
-    .equip b { display: block; font-size: 17px; margin-bottom: 7px; word-break: break-all; }
-    .equip small { display: block; color: var(--muted); line-height: 1.55; }
+
     .footer {
-      color: var(--muted);
-      font-size: 15px;
-      line-height: 1.6;
+      padding-top: 2px;
+    }
+
+    @media (max-width: 1024px) {
+      .summary-strip,
+      .reward-grid,
+      .card-grid {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
@@ -113,54 +83,46 @@
   <script>
     window.__ARENA_DATA__ = null;
     const data = window.__ARENA_DATA__ || {};
-    if (data.background) {
-      document.body.style.backgroundImage = `linear-gradient(135deg, rgba(4,9,18,.78), rgba(7,13,20,.92)), url(${data.background})`;
-    }
     const esc = (value) => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
-    const avatarOf = (item) => item.avatar || data.default_avatar || "";
-    const chip = (label, value) => `<div class="chip"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;
-    const reward = (item) => `<article class="reward"><span>${esc(item.label || "")}</span><b>${esc(item.value || "")}</b></article>`;
-    const card = (item) => `
-      <article class="card">
-        <img class="avatar" src="${avatarOf(item)}" alt="">
+    const short = (value, len = 16) => {
+      const text = String(value ?? "");
+      return text.length > len ? `${text.slice(0, len - 1)}…` : text;
+    };
+    const avatarOf = (item) => item?.avatar || data.default_avatar || "";
+    const chip = (label, value) => `<div class="metric"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;
+    const reward = (item) => `<article class="reward-box hud-panel"><span class="meta">${esc(item.label || "")}</span><b>${esc(item.value || "")}</b></article>`;
+    const activityCard = (item) => `
+      <article class="activity-card hud-panel">
+        <img class="avatar activity-avatar" src="${avatarOf(item)}" alt="">
         <div>
-          <h3 class="name">${esc(item.name || "")}</h3>
-          <div class="meta">${esc(item.rarity || "")} · ${esc(item.job || "")} · Lv.${esc(item.level || 1)}</div>
-          <div class="meta">HP ${esc(item.hp || 0)} / ATK ${esc(item.atk || 0)}</div>
+          <h3 class="activity-name">${esc(short(item.name || item.source_name || "", 16))}</h3>
+          <div class="meta">${esc(item.rarity || "")} / ${esc(item.job || item.slot || "")}</div>
+          <div class="small">${esc(item.main_stat_label ? `${item.main_stat_label} +${Math.round(Number(item.main_stat_value || 0))}` : item.passive || item.passive_text || "")}</div>
         </div>
       </article>
     `;
-    const equip = (item) => `
-      <article class="equip">
-        <b>${esc(item.rarity || "")} · ${esc(item.name || "")} · ${esc(item.slot || "")}</b>
-        <small>${esc(item.main_stat_label || "")} +${esc(item.main_stat_value || 0)}</small>
-        <small>${esc((item.affixes || []).join(" / "))}</small>
-      </article>
-    `;
-    const cards = [];
-    if (data.card && data.card.name) cards.push(data.card);
-    (data.cards || []).forEach((item) => cards.push(item));
-    const cardBlock = cards.length ? `<div class="cards">${cards.slice(0, 3).map(card).join("")}</div>` : "";
-    const itemBlock = (data.items || []).length ? (data.items || []).map(equip).join("") : "";
+    if (data.background) {
+      document.body.style.backgroundImage = `linear-gradient(180deg, rgba(2,6,13,.62), rgba(2,6,13,.96)), url(${data.background})`;
+    }
     document.getElementById("app").innerHTML = `
       <section class="shell">
-        <div class="hero">
-          <div class="eyebrow">Group Arena / Activity</div>
-          <h1>${esc(data.title || "活动报告")}</h1>
+        <header class="hero" style="${data.background ? `background-image:linear-gradient(180deg, rgba(2,6,13,.36), rgba(2,6,13,.88)), url(${data.background})` : ""}">
+          <div class="chrome-row"><span class="chrome-dot"></span><span class="eyebrow">GROUP ARENA / ACTIVITY</span></div>
+          <h1 class="title">${esc(data.title || "活动面板")}</h1>
           <div class="line">${esc(data.headline || "")}</div>
-        </div>
-        <div class="summary">
+        </header>
+        <div class="summary-strip">
           ${chip("金币", data.player?.gold || 0)}
           ${chip("零件", data.player?.scrap || 0)}
           ${chip("赛季分", data.player?.season_points || 0)}
           ${chip("连胜", data.player?.streak || 0)}
         </div>
-        <div class="content">
-          <div class="rewards">${(data.rows || []).map(reward).join("")}</div>
-          ${cardBlock}
-          ${itemBlock}
-          <div class="footer">${esc(data.footer || "")}</div>
-        </div>
+        <section class="content">
+          <div class="reward-grid">${(data.rows || []).slice(0, 3).map(reward).join("")}</div>
+          ${(data.cards || []).length ? `<div class="card-grid">${(data.cards || []).slice(0, 3).map(activityCard).join("")}</div>` : ""}
+          ${(data.items || []).length ? `<div class="card-grid">${(data.items || []).slice(0, 3).map((item) => `<article class="hud-panel"><div class="meta">${esc(item.rarity || "")} / ${esc(item.slot || "")}</div><h3 class="activity-name">${esc(short(item.name || "", 16))}</h3><div class="small">${esc(item.main_stat_label || "")} +${Math.round(Number(item.main_stat_value || 0))}</div></article>`).join("")}</div>` : ""}
+          <div class="footer small">${esc(data.footer || "")}</div>
+        </section>
       </section>
     `;
   </script>

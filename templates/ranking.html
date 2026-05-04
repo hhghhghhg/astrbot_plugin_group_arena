@@ -4,62 +4,87 @@
   <meta charset="utf-8">
   <title>Ranking</title>
   <style>
-    :root {
-      color-scheme: dark;
-      --text: #edf5ff;
-      --muted: #9ca9bf;
-      --line: rgba(122,230,255,.18);
-      --cyan: #7ae6ff;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 30px;
-      min-height: 100vh;
-      background: linear-gradient(135deg, #08111c, #121c2d);
-      background-size: cover;
-      color: var(--text);
-      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
-    }
-    .shell {
-      width: 900px;
-      margin: 0 auto;
-      border-radius: 28px;
-      overflow: hidden;
-      border: 1px solid var(--line);
-      background: linear-gradient(180deg, rgba(8,14,22,.94), rgba(8,14,22,.8));
-      box-shadow: 0 24px 70px rgba(0,0,0,.45);
-    }
-    .hero { padding: 24px 28px 18px; border-bottom: 1px solid rgba(255,255,255,.08); }
-    .eyebrow { color: var(--cyan); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; }
-    h1 { margin: 8px 0 10px; font-size: 34px; }
-    .line { color: var(--muted); font-size: 16px; line-height: 1.7; }
-    .rows, .snapshot { padding: 18px 28px 28px; display: grid; gap: 10px; }
-    .row {
+    .rank-list,
+    .snapshot-list {
+      padding: 20px 34px 30px;
       display: grid;
-      grid-template-columns: 60px 72px 1fr 100px 92px 92px;
-      gap: 14px;
+      gap: 10px;
+    }
+
+    .rank-row {
+      display: grid;
+      grid-template-columns: 58px 64px minmax(0, 1fr) 96px 86px 86px 86px;
+      gap: 12px;
       align-items: center;
-      border-radius: 20px;
-      border: 1px solid rgba(255,255,255,.08);
-      background: rgba(255,255,255,.03);
+      min-height: 84px;
       padding: 12px 14px;
     }
-    .avatar {
-      width: 58px;
-      height: 58px;
-      border-radius: 16px;
-      object-fit: cover;
-      border: 1px solid rgba(122,230,255,.18);
+
+    .rank-no {
+      color: var(--gold);
+      font-size: 24px;
+      line-height: 1;
+      font-weight: 900;
+      text-align: center;
+      font-family: "Share Tech Mono", "Fira Code", Consolas, monospace;
     }
-    .rank { font-size: 24px; font-weight: 800; color: #f3c56d; text-align: center; }
-    .name { font-size: 18px; font-weight: 700; line-height: 1.2; word-break: break-all; }
-    .meta { color: var(--muted); font-size: 13px; }
-    .section-title {
-      padding: 0 28px;
-      color: #dfe6fb;
+
+    .rank-avatar {
+      width: 64px;
+      height: 64px;
+      border-radius: 8px;
+    }
+
+    .rank-name {
+      margin: 0;
       font-size: 18px;
-      font-weight: 700;
+      line-height: 1.2;
+      font-weight: 900;
+      word-break: break-word;
+    }
+
+    .rank-meta {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .rank-stat {
+      text-align: center;
+      font-family: "Share Tech Mono", "Fira Code", Consolas, monospace;
+    }
+
+    .rank-stat span {
+      display: block;
+      color: var(--dim);
+      font-size: 11px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .rank-stat b {
+      display: block;
+      margin-top: 5px;
+      font-size: 18px;
+      color: #fff;
+    }
+
+    .section-subtitle {
+      padding: 0 34px;
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 1024px) {
+      .rank-row {
+        grid-template-columns: 58px 64px minmax(0, 1fr);
+      }
+      .rank-stat {
+        text-align: left;
+      }
     }
   </style>
 </head>
@@ -68,24 +93,27 @@
   <script>
     window.__ARENA_DATA__ = null;
     const data = window.__ARENA_DATA__ || {};
-    if (data.background) {
-      document.body.style.backgroundImage = `linear-gradient(135deg, rgba(4,9,18,.78), rgba(7,13,20,.92)), url(${data.background})`;
-    }
     const esc = (value) => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
+    const short = (value, len = 14) => {
+      const text = String(value ?? "");
+      return text.length > len ? `${text.slice(0, len - 1)}…` : text;
+    };
+    const avatarOf = (item) => item?.avatar || data.default_avatar || "";
     const row = (item) => `
-      <article class="row">
-        <div class="rank">#${esc(item.rank || "")}</div>
-        <img class="avatar" src="${item.avatar || ""}" alt="">
+      <article class="rank-row row">
+        <div class="rank-no">#${esc(item.rank || "-")}</div>
+        <img class="avatar rank-avatar" src="${avatarOf(item)}" alt="">
         <div>
-          <div class="name">${esc(item.nickname || "")}</div>
-          <div class="meta">连胜 ${esc(item.streak || 0)}</div>
+          <h3 class="rank-name">${esc(short(item.nickname || "", 14))}</h3>
+          <div class="rank-meta">连胜 ${esc(item.streak || 0)} · 赛季 ${esc(item.points || 0)} · 胜 ${esc(item.wins || 0)} 负 ${esc(item.losses || 0)}</div>
         </div>
-        <div>赛季分<br><b>${esc(item.points || 0)}</b></div>
-        <div>胜场<br><b>${esc(item.wins || 0)}</b></div>
-        <div>败场<br><b>${esc(item.losses || 0)}</b></div>
+        <div class="rank-stat"><span>POINTS</span><b>${esc(item.points || 0)}</b></div>
+        <div class="rank-stat"><span>WINS</span><b>${esc(item.wins || 0)}</b></div>
+        <div class="rank-stat"><span>LOSES</span><b>${esc(item.losses || 0)}</b></div>
+        <div class="rank-stat"><span>STREAK</span><b>${esc(item.streak || 0)}</b></div>
       </article>
     `;
-    const snapshotRows = Array.isArray(data.snapshot) ? data.snapshot.map((item, index) => row({
+    const snapshot = (data.snapshot || []).slice(0, 10).map((item, index) => row({
       rank: item.rank || index + 1,
       nickname: item.nickname || item.user_id || "",
       avatar: item.avatar || "",
@@ -93,16 +121,22 @@
       wins: item.wins || 0,
       losses: item.losses || 0,
       streak: item.best_streak || item.streak || 0,
-    })).join("") : "";
+    })).join("");
+    if (data.background) {
+      document.body.style.backgroundImage = `linear-gradient(180deg, rgba(2,6,13,.64), rgba(2,6,13,.96)), url(${data.background})`;
+    }
     document.getElementById("app").innerHTML = `
       <section class="shell">
-        <div class="hero">
-          <div class="eyebrow">Group Arena / Ranking</div>
-          <h1>${esc(data.title || "排行榜")}</h1>
-          <div class="line">${esc(data.season_label || "")} · ${esc(data.headline || "")}</div>
-        </div>
-        <div class="rows">${(data.rows || []).map(row).join("")}</div>
-        ${snapshotRows ? `<div class="section-title">${esc(data.snapshot_label || "历史赛季")}</div><div class="snapshot">${snapshotRows}</div>` : ""}
+        <header class="hero" style="${data.background ? `background-image:linear-gradient(180deg, rgba(2,6,13,.34), rgba(2,6,13,.88)), url(${data.background})` : ""}">
+          <div class="chrome-row"><span class="chrome-dot"></span><span class="eyebrow">GROUP ARENA / RANKING BOARD</span></div>
+          <h1 class="title">${esc(data.title || "排行榜")}</h1>
+          <div class="line">${esc(data.season_label || "")}${data.headline ? ` · ${esc(data.headline)}` : ""}</div>
+        </header>
+        <section class="section">
+          <h2 class="section-title">当前赛季</h2>
+          <div class="rank-list">${(data.rows || []).slice(0, 10).map(row).join("") || `<div class="empty hud-panel">当前没有排行数据。</div>`}</div>
+        </section>
+        ${snapshot ? `<section class="section"><h2 class="section-title">${esc(data.snapshot_label || "历史赛季")}</h2><div class="snapshot-list">${snapshot}</div></section>` : ""}
       </section>
     `;
   </script>
