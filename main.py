@@ -16,12 +16,12 @@ from pathlib import Path
 from typing import Any
 
 import astrbot.api.message_components as Comp
-from astrbot.api import AstrBotConfig, logger
+from astrbot.api import AstrBotConfig, ToolSet, logger
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.star import Context, Star, StarTools, register
 
 try:  # AstrBot may load the module directly.
-    from .battle import simulate_boss_team, simulate_pvp_team, summarize_team_bonds
+    from .battle import build_team_stats, simulate_boss_team, simulate_pvp_team, summarize_team_bonds
     from .catalog import (
         ACCESSORY_NAMES,
         ARMOR_NAMES,
@@ -54,7 +54,7 @@ try:  # AstrBot may load the module directly.
     from .renderer import ArenaRenderer
     from .storage import ArenaStorage
 except ImportError:  # pragma: no cover
-    from battle import simulate_boss_team, simulate_pvp_team, summarize_team_bonds
+    from battle import build_team_stats, simulate_boss_team, simulate_pvp_team, summarize_team_bonds
     from catalog import (
         ACCESSORY_NAMES,
         ARMOR_NAMES,
@@ -94,6 +94,7 @@ COMMANDS = {
     "我的卡组",
     "卡详情",
     "出战",
+    "自动配队",
     "挑战",
     "签到",
     "训练",
@@ -105,8 +106,11 @@ COMMANDS = {
     "抽装备",
     "背包",
     "装备",
+    "智能装备",
     "强化",
+    "智能强化",
     "分解",
+    "智能分解",
     "羁绊",
     "图鉴",
     "排行榜",
@@ -114,6 +118,27 @@ COMMANDS = {
     "世界boss",
     "打boss",
 }
+
+
+class _ArenaCommandEvent:
+    def __init__(self, base: AstrMessageEvent, message_str: str, messages: list[Any] | None = None):
+        self._base = base
+        self.message_str = message_str
+        self._messages = messages
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._base, name)
+
+    def get_messages(self):
+        if self._messages is not None:
+            return self._messages
+        return self._base.get_messages()
+
+    def plain_result(self, message: str):
+        return self._base.plain_result(message)
+
+    def chain_result(self, chain: list[Any]):
+        return self._base.chain_result(chain)
 
 
 @register(PLUGIN_NAME, "Codex", "抓群友、挑战、抽装备、打世界Boss的群聊小游戏", "0.1.0")
@@ -138,14 +163,232 @@ class GroupArenaPlugin(Star):
         self._locks: dict[str, asyncio.Lock] = {}
         self._rng = random.Random()
         self._default_avatar = self.asset_dir / "default_avatar.svg"
+        self._llm_tool_names: set[str] = set()
 
     async def initialize(self):
         self._ensure_default_assets()
+        self._register_llm_tools()
         logger.info("[群友斗兽场] 插件已初始化")
 
     async def terminate(self):
+        self._unregister_llm_tools()
         await self.renderer.close()
         logger.info("[群友斗兽场] 插件已停止")
+
+    @filter.on_llm_request()
+    async def inject_arena_llm_hint(self, event: AstrMessageEvent, req: Any) -> None:
+        if not self._group_id(event):
+            return
+        prompt = str(getattr(req, "prompt", "") or getattr(event, "message_str", "") or "")
+        if not self._looks_like_arena_request(prompt):
+            return
+        req.system_prompt = (req.system_prompt or "") + "\n" + self._arena_llm_prompt()
+        if req.func_tool is None:
+            req.func_tool = ToolSet()
+        manager = self.context.get_llm_tool_manager()
+        for name in self._llm_tool_names:
+            tool = manager.get_func(name)
+            if tool and getattr(tool, "active", True):
+                req.func_tool.add_tool(tool)
+
+    def _register_llm_tools(self) -> None:
+        manager = self.context.get_llm_tool_manager()
+        for name in (
+            "group_arena_view",
+            "group_arena_action",
+            "group_arena_use_daily",
+            "group_arena_analyze",
+        ):
+            manager.remove_func(name)
+            self._llm_tool_names.discard(name)
+
+        self._add_llm_tool(
+            "group_arena_view",
+            "查看群友斗兽场面板并直接发送图片结果。适合用户说打开卡组、看背包、看第几页、看卡详情、看世界Boss、看排行、看图鉴、看羁绊、看今日剩余次数。",
+            [
+                {"name": "panel", "type": "string", "description": "面板类型：deck 卡组, inventory 背包, codex 图鉴, detail 卡详情, ranking 排行榜, season 赛季, boss 世界Boss, bonds 羁绊, daily 每日次数。"},
+                {"name": "page", "type": "number", "description": "页码，用户说第几页或卡组1时传 1。默认 1。"},
+                {"name": "card_no", "type": "number", "description": "卡详情要看的卡序号。其他面板可传 0。"},
+            ],
+            self.llm_group_arena_view,
+        )
+        self._add_llm_tool(
+            "group_arena_action",
+            "执行一次群友斗兽场动作并直接发送结果。适合抓群友、签到、训练、探索、闯塔、抽装备、出战、自动配队、给某张卡自动装合适装备、自动强化最值得强化的装备、自动分解没价值的装备、挑战、装备、强化、分解、打Boss。",
+            [
+                {"name": "action", "type": "string", "description": "动作：capture 抓群友, checkin 签到, train 训练, explore 探索, tower 闯塔, draw 抽装备, set_team 出战, auto_team 自动配队, smart_equip 自动给指定卡装合适装备, smart_refine 自动强化最值得强化的装备, smart_disassemble 自动分解没价值的装备, challenge 挑战, equip 装备, refine 强化, disassemble 分解, boss 打Boss, world_boss 看Boss。"},
+                {"name": "card_no", "type": "number", "description": "卡序号，用于训练、出战、装备。没有就传 0。"},
+                {"name": "equipment_no", "type": "number", "description": "装备序号，用于装备、强化、分解。没有就传 0。"},
+                {"name": "count", "type": "number", "description": "抽装备数量，只能是 1 或 10。默认 1。"},
+                {"name": "target", "type": "string", "description": "挑战对象，可填 QQ 号或群内昵称关键词。"},
+                {"name": "extra", "type": "string", "description": "额外参数，例如出战多个卡序号写 '1 2 3'，自动配队可写 strongest/best，智能装备时可写卡名，分解关键词写 '普通' 或 '未装备'。"},
+            ],
+            self.llm_group_arena_action,
+        )
+        self._add_llm_tool(
+            "group_arena_use_daily",
+            "连续执行群友斗兽场每日次数直到用完或无法继续，只返回一次汇总结果。适合用户说把今天闯塔次数用完、把探索次数用完、把Boss次数打完、把抓群友次数用完。",
+            [
+                {"name": "action", "type": "string", "description": "要用完的每日动作：capture 抓群友, explore 探索, tower 闯塔, boss 打Boss, checkin 签到。"},
+                {"name": "max_times", "type": "number", "description": "最多连续执行次数，默认 8，防止误触发过长操作。"},
+            ],
+            self.llm_group_arena_use_daily,
+        )
+        self._add_llm_tool(
+            "group_arena_analyze",
+            "分析当前卡组强度或比较两人的当前队伍，只返回一条简洁结论。适合用户说评价一下我的卡组、分析我的卡组、我的卡组厉害还是他的卡组厉害。",
+            [
+                {"name": "mode", "type": "string", "description": "分析类型：review 评价我的当前队伍，compare 比较我和目标的当前队伍。"},
+                {"name": "target", "type": "string", "description": "比较对象，可填 QQ 号、群昵称关键词，或在原消息里直接 @ 对方。评价自己时可留空。"},
+            ],
+            self.llm_group_arena_analyze,
+        )
+
+    def _add_llm_tool(self, name: str, desc: str, args: list[dict[str, Any]], handler: Any) -> None:
+        self.context.get_llm_tool_manager().add_func(name, args, desc, handler)
+        self._llm_tool_names.add(name)
+
+    def _unregister_llm_tools(self) -> None:
+        manager = self.context.get_llm_tool_manager()
+        for name in list(self._llm_tool_names):
+            manager.remove_func(name)
+        self._llm_tool_names.clear()
+
+    async def llm_group_arena_view(self, event: AstrMessageEvent, panel: str = "deck", page: float = 1, card_no: float = 0):
+        """查看群友斗兽场面板。"""
+        command = self._llm_view_command(panel, page, card_no)
+        async for item in self._run_llm_command(event, command):
+            yield item
+
+    async def llm_group_arena_action(
+        self,
+        event: AstrMessageEvent,
+        action: str = "",
+        card_no: float = 0,
+        equipment_no: float = 0,
+        count: float = 1,
+        target: str = "",
+        extra: str = "",
+    ):
+        """执行一次群友斗兽场动作。"""
+        command = self._llm_action_command(
+            event,
+            action,
+            card_no=card_no,
+            equipment_no=equipment_no,
+            count=count,
+            target=target,
+            extra=extra,
+        )
+        if not command:
+            yield "没有识别到可执行的群友斗兽场动作。"
+            return
+        async for item in self._run_llm_command(event, command):
+            yield item
+
+    async def llm_group_arena_use_daily(self, event: AstrMessageEvent, action: str = "tower", max_times: float = 8):
+        """连续使用每日次数。"""
+        group_id = self._group_id(event)
+        if not group_id:
+            yield "群友斗兽场只能在群聊中使用。"
+            return
+        action_key = self._normalize_arena_action(action)
+        counter_key = {
+            "capture": "capture_used",
+            "explore": "explore_used",
+            "tower": "tower_used",
+            "boss": "boss_used",
+        }.get(action_key)
+        limit_key_default = {
+            "capture": ("daily_capture_limit", 3),
+            "explore": ("daily_explore_limit", 2),
+            "tower": ("daily_tower_limit", 3),
+            "boss": ("daily_boss_limit", 2),
+        }.get(action_key)
+        if action_key == "checkin":
+            player = self._ensure_player(event)
+            today = self._daily_reset_key()
+            if str(player.get("last_checkin_key") or "") == today:
+                yield "今天已经签过到了。"
+                return
+            before = self._snapshot_player_metrics(group_id, str(event.get_sender_id() or ""))
+            await self._run_llm_command_silent(event, "签到")
+            after = self._snapshot_player_metrics(group_id, str(event.get_sender_id() or ""))
+            yield self._daily_batch_summary(
+                action_key="checkin",
+                command="签到",
+                runs=1,
+                before=before,
+                after=after,
+            )
+            return
+        if not counter_key or not limit_key_default:
+            yield "这个动作没有每日次数可用完。可用：抓群友、探索、闯塔、打Boss、签到。"
+            return
+
+        command = self._llm_action_command(event, action_key)
+        if not command:
+            yield "没有识别到可执行的每日动作。"
+            return
+        max_runs = max(1, min(12, self._coerce_int(max_times, 8)))
+        runs = 0
+        user_id = str(event.get_sender_id() or "")
+        before = self._snapshot_player_metrics(group_id, user_id)
+        before_extra = {
+            "card_count": len(self.storage.list_cards(group_id, user_id)),
+            "equipment_count": len(self.storage.list_equipment(group_id, user_id)),
+            "boss": self.storage.get_boss_state(group_id) if action_key == "boss" else None,
+        }
+        for _ in range(max_runs):
+            player = self._ensure_player(event)
+            limit = self._daily_limit(*limit_key_default)
+            if int(player.get(counter_key) or 0) >= limit:
+                break
+            before_used = int(player.get(counter_key) or 0)
+            await self._run_llm_command_silent(event, command)
+            runs += 1
+            try:
+                after_player = self.storage.get_player(group_id, user_id)
+            except Exception:
+                break
+            if int(after_player.get(counter_key) or 0) <= before_used:
+                break
+        after = self._snapshot_player_metrics(group_id, user_id)
+        after_extra = {
+            "card_count": len(self.storage.list_cards(group_id, user_id)),
+            "equipment_count": len(self.storage.list_equipment(group_id, user_id)),
+            "boss": self.storage.get_boss_state(group_id) if action_key == "boss" else None,
+        }
+        yield self._daily_batch_summary(
+            action_key=action_key,
+            command=command,
+            runs=runs,
+            before=before,
+            after=after,
+            before_extra=before_extra,
+            after_extra=after_extra,
+        )
+
+    async def llm_group_arena_analyze(self, event: AstrMessageEvent, mode: str = "review", target: str = ""):
+        """分析卡组强度或比较两套队伍。"""
+        group_id = self._group_id(event)
+        if not group_id:
+            yield "群友斗兽场只能在群聊中使用。"
+            return
+        mode_text = str(mode or "").strip().lower()
+        if mode_text == "compare" or str(target or "").strip():
+            target_user_id = self._extract_target_user_id(event)
+            if not target_user_id:
+                target_user_id = self._resolve_target_user_id_for_llm(event, target)
+            if not target_user_id:
+                yield "没找到你要比较的对象，最好直接 @ 对方。"
+                return
+            if str(target_user_id) == str(event.get_sender_id() or ""):
+                yield self._analyze_team_review(event)
+                return
+            yield self._analyze_team_compare(event, target_user_id)
+            return
+        yield self._analyze_team_review(event)
 
     @filter.event_message_type(filter.EventMessageType.GROUP_MESSAGE)
     async def cache_group_message(self, event: AstrMessageEvent):
@@ -303,6 +546,39 @@ class GroupArenaPlugin(Star):
         self.storage.set_team(group_id, player["user_id"], main_id, sup1, sup2)
         names = " / ".join(card["source_name"] for card in chosen) if chosen else "空"
         yield event.plain_result(f"已设置出战队伍：{names}")
+
+    @filter.command("自动配队", alias={"斗兽场自动配队", "最强阵容", "自动阵容"})
+    async def cmd_auto_team(self, event: AstrMessageEvent):
+        group_id = self._group_id(event)
+        if not group_id:
+            yield event.plain_result("这个命令只能在群里用。")
+            return
+        async with self._group_lock(group_id):
+            player = self._ensure_player(event)
+            cards = self.storage.list_cards(group_id, player["user_id"])
+            if not cards:
+                yield event.plain_result("你还没有卡。先抓群友。")
+                return
+            equipment = self.storage.list_equipment(group_id, player["user_id"])
+            result = self._auto_build_best_team(group_id, player["user_id"], cards, equipment)
+            team = result["team"]
+            names = " / ".join(card["source_name"] for card in team) if team else "空"
+            equipped_lines = []
+            for card in team:
+                items = result["equipment_map"].get(card["id"], [])
+                if items:
+                    equipped_lines.append(f"{card['source_name']}：{'、'.join(item['name'] for item in items)}")
+            detail = f"；装备已重配：{'；'.join(equipped_lines)}" if equipped_lines else ""
+            yield event.plain_result(f"已自动配好当前最强阵容：{names}。评分 {result['score']}，风格 {result['style']}{detail}")
+
+    @filter.command("每日状态", alias={"斗兽场每日状态", "今日次数", "剩余次数"})
+    async def cmd_daily_status(self, event: AstrMessageEvent):
+        group_id = self._group_id(event)
+        if not group_id:
+            yield event.plain_result("这个命令只能在群里用。")
+            return
+        player = self._ensure_player(event)
+        yield event.plain_result(self._daily_status_text(player))
 
     @filter.command("挑战", alias={"斗兽场挑战", "直接挑战", "开打", "决斗"})
     async def cmd_challenge(self, event: AstrMessageEvent):
@@ -497,9 +773,10 @@ class GroupArenaPlugin(Star):
     @filter.command("训练", alias={"斗兽场训练", "升级"})
     async def cmd_train(self, event: AstrMessageEvent):
         tokens = self._command_tokens(event)
-        ref = self._parse_int(tokens[1] if len(tokens) > 1 else None)
-        if ref is None:
-            yield event.plain_result("用法：/训练 <卡序号>")
+        token = tokens[1] if len(tokens) > 1 else ""
+        card_hint = self._resolve_card_ref_token(event, token)
+        if not card_hint:
+            yield event.plain_result("用法：/训练 <卡序号或卡名>")
             return
         group_id = self._group_id(event)
         if not group_id:
@@ -507,9 +784,9 @@ class GroupArenaPlugin(Star):
             return
         async with self._group_lock(group_id):
             player = self._ensure_player(event)
-            card = self._resolve_card_ref(event, ref)
+            card = self._resolve_card_ref(event, int(card_hint["display_no"]))
             if not card or card["owner_user_id"] != player["user_id"]:
-                yield event.plain_result("没找到这张卡，去 /我的卡组 看序号。")
+                yield event.plain_result("没找到这张卡，去 /我的卡组 看序号或确认名字。")
                 return
             level = int(card["level"])
             if level >= self._int_conf("max_card_level", 30):
@@ -764,11 +1041,12 @@ class GroupArenaPlugin(Star):
     async def cmd_equip(self, event: AstrMessageEvent):
         tokens = self._command_tokens(event)
         if len(tokens) < 3:
-            yield event.plain_result("用法：/装备 <卡序号> <装备序号>")
+            yield event.plain_result("用法：/装备 <卡序号或卡名> <装备序号>")
             return
         group_id = self._group_id(event)
         player = self._ensure_player(event)
-        card = self._resolve_card_ref(event, self._parse_int(tokens[1]) or -1)
+        card_hint = self._resolve_card_ref_token(event, tokens[1])
+        card = self._resolve_card_ref(event, int(card_hint["display_no"])) if card_hint else None
         equipment = self._resolve_equipment_ref(group_id, player["user_id"], tokens[2])
         if not card or not equipment:
             yield event.plain_result("卡或装备不存在。")
@@ -781,6 +1059,72 @@ class GroupArenaPlugin(Star):
             self.storage.patch_equipment(item["id"], {"equipped_card_id": None})
         self.storage.patch_equipment(equipment["id"], {"equipped_card_id": card["id"]})
         yield event.plain_result(f"已装备到 {card['source_name']}：{equipment['name']}")
+
+    @filter.command("智能装备", alias={"斗兽场智能装备", "自动装备"})
+    async def cmd_smart_equip(self, event: AstrMessageEvent):
+        tokens = self._command_tokens(event)
+        if len(tokens) < 2:
+            yield event.plain_result("用法：/智能装备 <卡序号或卡名>")
+            return
+        group_id = self._group_id(event)
+        if not group_id:
+            yield event.plain_result("这个命令只能在群里用。")
+            return
+        async with self._group_lock(group_id):
+            player = self._ensure_player(event)
+            card_hint = self._resolve_card_ref_token(event, " ".join(tokens[1:]))
+            card = self._resolve_card_ref(event, int(card_hint["display_no"])) if card_hint else None
+            if not card or card["owner_user_id"] != player["user_id"]:
+                yield event.plain_result("没找到这张卡。")
+                return
+            equipment = self.storage.list_equipment(group_id, player["user_id"])
+            result = self._smart_equip_for_card(card, equipment)
+            if not result["equipped"]:
+                yield event.plain_result(f"{card['source_name']} 现在没有更合适的可用装备。")
+                return
+            names = "、".join(item["name"] for item in result["equipped"])
+            yield event.plain_result(f"已给 {card['source_name']} 自动装上更合适的装备：{names}")
+
+    @filter.command("智能强化", alias={"斗兽场智能强化", "自动强化"})
+    async def cmd_smart_refine(self, event: AstrMessageEvent):
+        group_id = self._group_id(event)
+        if not group_id:
+            yield event.plain_result("这个命令只能在群里用。")
+            return
+        async with self._group_lock(group_id):
+            player = self._ensure_player(event)
+            equipment = self.storage.list_equipment(group_id, player["user_id"])
+            target = self._pick_best_refine_target(group_id, player["user_id"], equipment)
+            if not target:
+                yield event.plain_result("当前没有值得优先强化的装备。")
+                return
+            cost = 4 + int(target["level"])
+            if int(player["scrap"]) < cost:
+                yield event.plain_result(f"强化零件不够。当前最该强化的是 {target['name']}，还差 {cost - int(player['scrap'])}。")
+                return
+            success, target = self._refine_once(group_id, player["user_id"], target)
+            if success:
+                yield event.plain_result(f"已自动强化最值得投资源的装备：{target['name']}，现在 +{target['level']}。")
+            else:
+                yield event.plain_result(f"已尝试强化最值得投资源的装备：{target['name']}，这次失败，等级保住。")
+
+    @filter.command("智能分解", alias={"斗兽场智能分解", "自动分解"})
+    async def cmd_smart_disassemble(self, event: AstrMessageEvent):
+        group_id = self._group_id(event)
+        if not group_id:
+            yield event.plain_result("这个命令只能在群里用。")
+            return
+        async with self._group_lock(group_id):
+            player = self._ensure_player(event)
+            owned = self.storage.list_equipment(group_id, player["user_id"])
+            targets = self._pick_low_value_equipment(group_id, player["user_id"], owned)
+            if not targets:
+                yield event.plain_result("当前没筛出适合自动分解的低价值装备。")
+                return
+            gold_gain, scrap_gain, count = self._disassemble_items(group_id, player["user_id"], player, targets)
+            preview = "、".join(item["name"] for item in targets[:4])
+            suffix = "..." if len(targets) > 4 else ""
+            yield event.plain_result(f"已自动分解 {count} 件低价值装备：{preview}{suffix}。金币 +{gold_gain}，零件 +{scrap_gain}。")
 
     @filter.command("强化", alias={"斗兽场强化"})
     async def cmd_refine(self, event: AstrMessageEvent):
@@ -798,10 +1142,8 @@ class GroupArenaPlugin(Star):
         if player["scrap"] < cost:
             yield event.plain_result("强化零件不够。")
             return
-        success_rate = max(35, 92 - int(equipment["level"]) * 4)
-        self.storage.patch_player(group_id, player["user_id"], {"scrap": int(player["scrap"]) - cost})
-        if self._rng.randint(1, 100) <= success_rate:
-            equipment = self.storage.patch_equipment(equipment["id"], {"level": int(equipment["level"]) + 1})
+        success, equipment = self._refine_once(group_id, player["user_id"], equipment)
+        if success:
             yield event.plain_result(f"强化成功：{equipment['name']} +{equipment['level']}。")
         else:
             yield event.plain_result(f"强化失败：{equipment['name']} 保住了等级。")
@@ -835,20 +1177,7 @@ class GroupArenaPlugin(Star):
         if not targets:
             yield event.plain_result("没有可分解的装备。")
             return
-        gold_gain = 0
-        scrap_gain = 0
-        deleted = []
-        for item in targets:
-            g, s = self._salvage_reward(item)
-            gold_gain += g
-            scrap_gain += s
-            deleted.append(item["id"])
-        self.storage.delete_equipment(deleted)
-        self.storage.patch_player(
-            group_id,
-            player["user_id"],
-            {"gold": int(player["gold"]) + gold_gain, "scrap": int(player["scrap"]) + scrap_gain},
-        )
+        gold_gain, scrap_gain, _ = self._disassemble_items(group_id, player["user_id"], player, targets)
         yield event.plain_result(f"分解完成：金币 +{gold_gain}，零件 +{scrap_gain}。")
 
     @filter.command("羁绊", alias={"斗兽场羁绊"})
@@ -1195,6 +1524,273 @@ class GroupArenaPlugin(Star):
     def _command_tokens(self, event: AstrMessageEvent) -> list[str]:
         text = str(getattr(event, "message_str", "") or "").strip()
         return [token for token in re.split(r"\s+", text) if token]
+
+    async def _run_llm_command(self, event: AstrMessageEvent, command: str):
+        proxy = self._make_command_event(event, command)
+        handler = self._command_handler_for(command)
+        if not handler:
+            yield event.plain_result(f"没有这个群友斗兽场动作：/{command}")
+            return
+        async for item in handler(proxy):
+            yield item
+
+    async def _run_llm_command_silent(self, event: AstrMessageEvent, command: str) -> None:
+        async for _ in self._run_llm_command(event, command):
+            pass
+
+    def _make_command_event(self, event: AstrMessageEvent, command: str) -> AstrMessageEvent:
+        text = command if str(command).startswith("/") else f"/{command}"
+        messages = None
+        at_match = re.search(r"@(\d{5,})", text)
+        if at_match:
+            try:
+                messages = list(event.get_messages() or [])
+            except Exception:
+                messages = []
+            messages.append(Comp.At(qq=at_match.group(1), name=at_match.group(1)))
+        return _ArenaCommandEvent(event, text, messages)  # type: ignore[return-value]
+
+    def _command_handler_for(self, command: str) -> Any:
+        name = str(command).lstrip("/").split(maxsplit=1)[0].lower()
+        return {
+            "抓群友": self.cmd_capture,
+            "我的卡组": self.cmd_my_deck,
+            "卡详情": self.cmd_card_detail,
+            "出战": self.cmd_set_team,
+            "自动配队": self.cmd_auto_team,
+            "每日状态": self.cmd_daily_status,
+            "挑战": self.cmd_challenge,
+            "签到": self.cmd_checkin,
+            "训练": self.cmd_train,
+            "探索": self.cmd_explore,
+            "闯塔": self.cmd_tower,
+            "抽装备": self.cmd_draw_equipment,
+            "背包": self.cmd_inventory,
+            "装备": self.cmd_equip,
+            "智能装备": self.cmd_smart_equip,
+            "强化": self.cmd_refine,
+            "智能强化": self.cmd_smart_refine,
+            "分解": self.cmd_disassemble,
+            "智能分解": self.cmd_smart_disassemble,
+            "羁绊": self.cmd_bonds,
+            "图鉴": self.cmd_codex,
+            "排行榜": self.cmd_rank,
+            "赛季": self.cmd_season,
+            "世界boss": self.cmd_world_boss,
+            "打boss": self.cmd_attack_boss,
+        }.get(name)
+
+    def _llm_view_command(self, panel: Any, page: Any, card_no: Any) -> str:
+        key = self._normalize_arena_panel(panel)
+        page_no = self._coerce_int(page, 1)
+        card_ref = self._coerce_int(card_no, 0)
+        if key == "inventory":
+            return f"背包 {page_no}"
+        if key == "codex":
+            return f"图鉴 {page_no}"
+        if key == "detail":
+            return f"卡详情 {max(1, card_ref or page_no)}"
+        if key == "ranking":
+            return "排行榜"
+        if key == "season":
+            return "赛季"
+        if key == "boss":
+            return "世界boss"
+        if key == "bonds":
+            return "羁绊"
+        if key == "daily":
+            return "每日状态"
+        return f"我的卡组 {page_no}"
+
+    def _llm_action_command(
+        self,
+        event: AstrMessageEvent,
+        action: Any,
+        *,
+        card_no: Any = 0,
+        equipment_no: Any = 0,
+        count: Any = 1,
+        target: Any = "",
+        extra: Any = "",
+    ) -> str:
+        key = self._normalize_arena_action(action)
+        card_ref = self._coerce_int(card_no, 0)
+        equipment_ref = self._coerce_int(equipment_no, 0)
+        draw_count = 10 if self._coerce_int(count, 1) == 10 else 1
+        extra_text = str(extra or "").strip()
+        if key == "capture":
+            return "抓群友"
+        if key == "checkin":
+            return "签到"
+        if key == "train":
+            if card_ref > 0:
+                return f"训练 {max(1, card_ref)}"
+            resolved = self._resolve_card_ref_token(event, extra_text or str(target or ""))
+            if resolved:
+                return f"训练 {resolved['display_no']}"
+            return ""
+        if key == "explore":
+            return "探索"
+        if key == "tower":
+            return "闯塔"
+        if key == "draw":
+            return f"抽装备 {draw_count}"
+        if key == "set_team":
+            refs = [token for token in re.findall(r"\d+", extra_text)[:3]]
+            if not refs and card_ref:
+                refs = [str(card_ref)]
+            return f"出战 {' '.join(refs)}".strip()
+        if key == "auto_team":
+            return "自动配队"
+        if key == "smart_equip":
+            if card_ref > 0:
+                return f"智能装备 {card_ref}"
+            resolved = self._resolve_card_ref_token(event, extra_text or str(target or ""))
+            if resolved:
+                return f"智能装备 {resolved['display_no']}"
+            return ""
+        if key == "smart_refine":
+            return "智能强化"
+        if key == "smart_disassemble":
+            return "智能分解"
+        if key == "challenge":
+            target_user_id = self._resolve_target_user_id_for_llm(event, str(target or extra_text or ""))
+            return f"挑战 @{target_user_id}" if target_user_id else ""
+        if key == "equip":
+            return f"装备 {max(1, card_ref)} {max(1, equipment_ref)}"
+        if key == "refine":
+            return f"强化 {max(1, equipment_ref or card_ref)}"
+        if key == "disassemble":
+            token = extra_text or str(max(1, equipment_ref or card_ref))
+            return f"分解 {token}"
+        if key == "world_boss":
+            return "世界boss"
+        if key == "boss":
+            return "打boss"
+        return ""
+
+    def _normalize_arena_panel(self, value: Any) -> str:
+        text = str(value or "").strip().lower()
+        aliases = {
+            "deck": {"deck", "cards", "card", "卡组", "我的卡组", "卡牌", "我的牌"},
+            "inventory": {"inventory", "bag", "背包", "装备背包", "装备"},
+            "codex": {"codex", "图鉴", "收集"},
+            "detail": {"detail", "card_detail", "卡详情", "详情"},
+            "ranking": {"rank", "ranking", "leaderboard", "排行", "排行榜"},
+            "season": {"season", "赛季"},
+            "boss": {"boss", "world_boss", "世界boss", "世界Boss", "boss面板"},
+            "bonds": {"bond", "bonds", "羁绊"},
+            "daily": {"daily", "daily_status", "每日状态", "今日次数", "剩余次数", "次数", "日常"},
+        }
+        for key, words in aliases.items():
+            if text in {word.lower() for word in words}:
+                return key
+        return "deck"
+
+    def _normalize_arena_action(self, value: Any) -> str:
+        text = str(value or "").strip().lower()
+        aliases = {
+            "capture": {"capture", "抓", "抓群友", "抽卡", "抓卡"},
+            "checkin": {"checkin", "签到", "补给", "每日补给"},
+            "train": {"train", "训练", "升级"},
+            "explore": {"explore", "探索", "巡逻"},
+            "tower": {"tower", "闯塔", "爬塔", "塔战"},
+            "draw": {"draw", "抽装备", "装备抽卡", "抽奖"},
+            "set_team": {"set_team", "team", "出战", "上阵", "编队"},
+            "auto_team": {"auto_team", "自动配队", "自动阵容", "最强阵容", "最佳阵容", "配队", "配阵容", "凑阵容"},
+            "smart_equip": {"smart_equip", "智能装备", "自动装备", "合适装备", "推荐装备", "配装备", "装合适的装备"},
+            "smart_refine": {"smart_refine", "智能强化", "自动强化", "强化最值得强化的装备", "最值得强化", "强化推荐"},
+            "smart_disassemble": {"smart_disassemble", "智能分解", "自动分解", "分解没价值的装备", "清垃圾装备", "垃圾分解"},
+            "challenge": {"challenge", "挑战", "打人", "对战", "pk", "决斗"},
+            "equip": {"equip", "装备", "穿装备", "装上"},
+            "refine": {"refine", "强化", "强化装备"},
+            "disassemble": {"disassemble", "分解", "拆装备"},
+            "world_boss": {"world_boss", "世界boss", "看boss", "boss面板"},
+            "boss": {"boss", "打boss", "打Boss", "揍boss"},
+        }
+        for key, words in aliases.items():
+            if text in {word.lower() for word in words}:
+                return key
+        return text
+
+    def _resolve_target_user_id_for_llm(self, event: AstrMessageEvent, target: str) -> str:
+        target = str(target or "").strip()
+        match = re.search(r"\d{5,}", target)
+        if match:
+            return match.group(0)
+        group_id = self._group_id(event)
+        if not group_id or not target:
+            return ""
+        target_norm = target.lower()
+        players = self.storage.list_players(group_id)
+        for player in players:
+            nickname = str(player.get("nickname") or "")
+            if nickname and (target_norm in nickname.lower() or nickname.lower() in target_norm):
+                return str(player.get("user_id") or "")
+        cards = self.storage.list_group_cards(group_id)
+        for card in cards:
+            nickname = str(card.get("source_name") or "")
+            if nickname and (target_norm in nickname.lower() or nickname.lower() in target_norm):
+                return str(card.get("source_user_id") or "")
+        return ""
+
+    def _coerce_int(self, value: Any, default: int = 0) -> int:
+        parsed = self._parse_int(value)
+        if parsed is not None:
+            return parsed
+        try:
+            return int(float(str(value).strip()))
+        except Exception:
+            return default
+
+    def _looks_like_arena_request(self, text: str) -> bool:
+        text = str(text or "")
+        if not text:
+            return False
+        keywords = (
+            "斗兽场",
+            "卡组",
+            "卡牌",
+            "抓群友",
+            "群友",
+            "签到",
+            "训练",
+            "探索",
+            "闯塔",
+            "爬塔",
+            "抽装备",
+            "背包",
+            "装备",
+            "强化",
+            "分解",
+            "阵容",
+            "配队",
+            "世界boss",
+            "打boss",
+            "boss",
+            "排行榜",
+            "赛季",
+            "羁绊",
+            "次数",
+            "日常",
+        )
+        return any(word.lower() in text.lower() for word in keywords)
+
+    def _arena_llm_prompt(self) -> str:
+        return (
+            "[群友斗兽场]\n"
+            "当用户用自然语言表达群友斗兽场操作时，优先调用工具，不要要求用户改用斜杠命令。\n"
+            "查看类需求调用 group_arena_view，例如“打开我的卡组1”表示 panel=deck,page=1；“看背包第2页”表示 panel=inventory,page=2。\n"
+            "查看每日剩余次数时调用 group_arena_view 且 panel=daily，例如“我还有哪个每天次数没清”“今天还剩几次”。\n"
+            "单次动作调用 group_arena_action，例如抓群友、签到、训练3、训练魔鬼司令、探索、闯塔、抽装备10、打Boss、挑战某人、自动配队。\n"
+            "用户说“把今天的闯塔/探索/Boss/抓群友次数用完”时调用 group_arena_use_daily，并且优先只给一次汇总结果，不要连续发多条。\n"
+            "用户说“评价一下我的卡组”“分析我的卡组”“我的卡组厉害还是他的卡组厉害@某人”时调用 group_arena_analyze。\n"
+            "用户说“在我的背包里帮我凑一套最强阵容”“给我自动配队”时，调用 group_arena_action 且 action=auto_team，不要只打开背包。\n"
+            "用户说“给4装上合适的装备”“给魔鬼司令推荐装备”时，调用 group_arena_action 且 action=smart_equip，不要要求用户先报装备序号。\n"
+            "用户说“强化最值得强化的装备”时，调用 group_arena_action 且 action=smart_refine。\n"
+            "用户说“分解没价值的装备”“帮我清垃圾装备”时，调用 group_arena_action 且 action=smart_disassemble。\n"
+            "卡和装备都使用图片面板中显示的序号，不使用数据库 id。工具执行后通常已经把图片或文本发到群里，最终回复只需简短确认，不要把同一结果重复说一遍。"
+        )
 
     def _parse_int(self, value: Any) -> int | None:
         try:
@@ -1930,6 +2526,41 @@ class GroupArenaPlugin(Star):
             return cards[index]
         return None
 
+    def _resolve_card_ref_token(self, event: AstrMessageEvent, token: str) -> dict[str, Any] | None:
+        group_id = self._group_id(event)
+        user_id = str(event.get_sender_id() or "")
+        cards = self.storage.list_cards(group_id, user_id)
+        if not cards:
+            return None
+        token = str(token or "").strip()
+        if not token:
+            return None
+        ref = self._parse_int(token)
+        if ref is not None:
+            index = ref - 1
+            if 0 <= index < len(cards):
+                return {**cards[index], "display_no": index + 1}
+        normalized = token.lower().replace(" ", "")
+        candidates: list[tuple[int, dict[str, Any]]] = []
+        for index, card in enumerate(cards):
+            name = str(card.get("source_name") or "").strip()
+            safe = name.lower().replace(" ", "")
+            if not safe:
+                continue
+            score = 0
+            if safe == normalized:
+                score = 1000
+            elif normalized in safe:
+                score = 700 + len(normalized)
+            elif safe in normalized:
+                score = 500 + len(safe)
+            if score:
+                candidates.append((score, {**card, "display_no": index + 1}))
+        if not candidates:
+            return None
+        candidates.sort(key=lambda item: (item[0], int(item[1].get("level") or 1), int(item[1].get("star") or 1), int(item[1].get("id") or 0)), reverse=True)
+        return candidates[0][1]
+
     def _resolve_equipment_ref(self, group_id: str, user_id: str, token: str) -> dict[str, Any] | None:
         equipment = self.storage.list_equipment(group_id, user_id)
         ref = self._parse_int(token)
@@ -1939,6 +2570,265 @@ class GroupArenaPlugin(Star):
         if 0 <= index < len(equipment):
             return equipment[index]
         return None
+
+    def _daily_status_text(self, player: dict[str, Any]) -> str:
+        rows = [
+            ("签到", 1, 1 if str(player.get("last_checkin_key") or "") == self._daily_reset_key() else 0),
+            ("抓群友", self._daily_limit("daily_capture_limit", 3), int(player.get("capture_used") or 0)),
+            ("挑战", self._daily_limit("daily_challenge_limit", 5), int(player.get("challenge_used") or 0)),
+            ("探索", self._daily_limit("daily_explore_limit", 2), int(player.get("explore_used") or 0)),
+            ("闯塔", self._daily_limit("daily_tower_limit", 3), int(player.get("tower_used") or 0)),
+            ("Boss", self._daily_limit("daily_boss_limit", 2), int(player.get("boss_used") or 0)),
+        ]
+        uncleared = [name for name, limit, used in rows if used < limit]
+        lines = ["今日剩余次数："]
+        for name, limit, used in rows:
+            left = max(0, limit - used)
+            lines.append(f"- {name}：{left}/{limit}（已用 {used}）")
+        if uncleared:
+            lines.append("还没清掉的有：" + "、".join(uncleared))
+        else:
+            lines.append("今天能清的次数已经基本清完了。")
+        return "\n".join(lines)
+
+    def _auto_build_best_team(
+        self,
+        group_id: str,
+        user_id: str,
+        cards: list[dict[str, Any]],
+        equipment: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        card_pool = list(cards)[:]
+        card_scores = sorted(
+            ((self._single_card_power(card), card) for card in card_pool),
+            key=lambda item: item[0],
+            reverse=True,
+        )
+        chosen = [card for _, card in card_scores[:3]]
+        if not chosen:
+            return {"team": [], "equipment_map": {}, "score": 0, "style": "空"}
+
+        equip_pool = [dict(item) for item in equipment]
+        for item in equip_pool:
+            if item.get("equipped_card_id"):
+                self.storage.patch_equipment(int(item["id"]), {"equipped_card_id": None})
+                item["equipped_card_id"] = None
+
+        chosen_ids = {int(card["id"]) for card in chosen}
+        for card in chosen:
+            slot_best: dict[str, tuple[float, dict[str, Any]]] = {}
+            for item in equip_pool:
+                if item.get("equipped_card_id"):
+                    continue
+                score = self._equipment_fit_score(card, item)
+                slot = str(item.get("slot") or "")
+                best = slot_best.get(slot)
+                if best is None or score > best[0]:
+                    slot_best[slot] = (score, item)
+            for _, item in slot_best.values():
+                self.storage.patch_equipment(int(item["id"]), {"equipped_card_id": int(card["id"])})
+                item["equipped_card_id"] = int(card["id"])
+
+        main_id = int(chosen[0]["id"]) if chosen else None
+        sup1 = int(chosen[1]["id"]) if len(chosen) > 1 else None
+        sup2 = int(chosen[2]["id"]) if len(chosen) > 2 else None
+        self.storage.set_team(group_id, user_id, main_id, sup1, sup2)
+
+        equipped = self._get_equipment_for_cards([int(card["id"]) for card in chosen])
+        equipment_map = self._group_equipment_by_card(equipped)
+        bundle = self._team_analysis_bundle(chosen, equipped)
+        return {
+            "team": chosen,
+            "equipment_map": equipment_map,
+            "score": int(bundle["score"]),
+            "style": str(bundle["style"]),
+        }
+
+    def _smart_equip_for_card(self, card: dict[str, Any], equipment: list[dict[str, Any]]) -> dict[str, Any]:
+        owned = [dict(item) for item in equipment if str(item.get("owner_user_id") or "") == str(card.get("owner_user_id") or "")]
+        current = [item for item in owned if int(item.get("equipped_card_id") or 0) == int(card["id"])]
+        current_by_slot = {str(item.get("slot") or ""): item for item in current}
+        equipped: list[dict[str, Any]] = []
+
+        for slot in ("武器", "护甲", "饰品"):
+            best_item = None
+            best_score = -1e18
+            for item in owned:
+                if str(item.get("slot") or "") != slot:
+                    continue
+                equip_to = int(item.get("equipped_card_id") or 0)
+                if equip_to and equip_to != int(card["id"]):
+                    continue
+                score = self._equipment_fit_score(card, item)
+                if score > best_score:
+                    best_score = score
+                    best_item = item
+            if not best_item:
+                continue
+            current_item = current_by_slot.get(slot)
+            if current_item and int(current_item["id"]) != int(best_item["id"]):
+                self.storage.patch_equipment(int(current_item["id"]), {"equipped_card_id": None})
+            if not current_item or int(current_item["id"]) != int(best_item["id"]):
+                self.storage.patch_equipment(int(best_item["id"]), {"equipped_card_id": int(card["id"])})
+            equipped.append(self.storage.get_equipment(int(best_item["id"])))
+        return {"equipped": equipped}
+
+    def _pick_best_refine_target(self, group_id: str, user_id: str, equipment: list[dict[str, Any]]) -> dict[str, Any] | None:
+        if not equipment:
+            return None
+        cards = self.storage.list_cards(group_id, user_id)
+        team = self._get_team_cards(group_id, user_id)
+        card_map = {int(card["id"]): card for card in cards}
+        team_ids = {int(card["id"]) for card in team}
+        best: tuple[float, dict[str, Any]] | None = None
+        for item in equipment:
+            level = int(item.get("level") or 0)
+            if level >= 15:
+                continue
+            equipped_card_id = int(item.get("equipped_card_id") or 0)
+            if equipped_card_id and equipped_card_id in card_map:
+                fit = self._equipment_fit_score(card_map[equipped_card_id], item)
+            else:
+                fit = self._equipment_future_value(cards, item)
+            priority = fit
+            rarity = str(item.get("rarity") or "")
+            priority += {"普通": 0, "稀有": 16, "史诗": 42, "传说": 88}.get(rarity, 0)
+            priority -= level * 18
+            if equipped_card_id in team_ids:
+                priority += 120
+            elif equipped_card_id:
+                priority += 55
+            elif rarity in {"史诗", "传说"}:
+                priority += 28
+            if best is None or priority > best[0]:
+                best = (priority, item)
+        return best[1] if best else None
+
+    def _pick_low_value_equipment(self, group_id: str, user_id: str, equipment: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if not equipment:
+            return []
+        cards = self.storage.list_cards(group_id, user_id)
+        candidates: list[tuple[str, float, dict[str, Any]]] = []
+        for item in equipment:
+            if item.get("equipped_card_id"):
+                continue
+            rarity = str(item.get("rarity") or "")
+            level = int(item.get("level") or 0)
+            if rarity not in {"普通", "稀有"}:
+                continue
+            if level > 1:
+                continue
+            utility = self._equipment_future_value(cards, item)
+            if rarity == "普通":
+                utility -= 18
+            candidates.append((str(item.get("slot") or ""), utility, item))
+        if not candidates:
+            return []
+
+        by_slot: dict[str, list[tuple[float, dict[str, Any]]]] = defaultdict(list)
+        for slot, utility, item in candidates:
+            by_slot[slot].append((utility, item))
+
+        trash: list[dict[str, Any]] = []
+        for slot, rows in by_slot.items():
+            rows.sort(key=lambda pair: pair[0], reverse=True)
+            keep_n = 2
+            for idx, (utility, item) in enumerate(rows):
+                rarity = str(item.get("rarity") or "")
+                if idx >= keep_n and (rarity == "普通" or utility < 150):
+                    trash.append(item)
+                elif rarity == "普通" and utility < 85 and idx >= 1:
+                    trash.append(item)
+        unique: dict[int, dict[str, Any]] = {}
+        for item in trash:
+            unique[int(item["id"])] = item
+        return sorted(unique.values(), key=lambda item: (str(item.get("slot") or ""), str(item.get("rarity") or ""), int(item.get("id") or 0)))
+
+    def _equipment_future_value(self, cards: list[dict[str, Any]], equipment: dict[str, Any]) -> float:
+        if not cards:
+            return 0.0
+        return max(self._equipment_fit_score(card, equipment) for card in cards)
+
+    def _refine_once(self, group_id: str, user_id: str, equipment: dict[str, Any]) -> tuple[bool, dict[str, Any]]:
+        level = int(equipment.get("level") or 0)
+        cost = 4 + level
+        self.storage.patch_player(group_id, user_id, {"scrap": int(self.storage.get_player(group_id, user_id)["scrap"]) - cost})
+        success_rate = max(35, 92 - level * 4)
+        if self._rng.randint(1, 100) <= success_rate:
+            equipment = self.storage.patch_equipment(int(equipment["id"]), {"level": level + 1})
+            return True, equipment
+        return False, self.storage.get_equipment(int(equipment["id"]))
+
+    def _disassemble_items(self, group_id: str, user_id: str, player: dict[str, Any], targets: list[dict[str, Any]]) -> tuple[int, int, int]:
+        gold_gain = 0
+        scrap_gain = 0
+        deleted: list[int] = []
+        for item in targets:
+            g, s = self._salvage_reward(item)
+            gold_gain += g
+            scrap_gain += s
+            deleted.append(int(item["id"]))
+        self.storage.delete_equipment(deleted)
+        self.storage.patch_player(
+            group_id,
+            user_id,
+            {"gold": int(player["gold"]) + gold_gain, "scrap": int(player["scrap"]) + scrap_gain},
+        )
+        return gold_gain, scrap_gain, len(deleted)
+
+    def _single_card_power(self, card: dict[str, Any]) -> float:
+        level = max(1, int(card.get("level") or 1))
+        star = max(1, int(card.get("star") or 1))
+        growth = (
+            int(card.get("growth_hp") or 0) * 0.18
+            + int(card.get("growth_atk") or 0) * 2.6
+            + int(card.get("growth_defense") or 0) * 1.8
+            + int(card.get("growth_speed") or 0) * 2.0
+        )
+        base = (
+            int(card.get("hp") or 0) * 0.24
+            + int(card.get("atk") or 0) * 3.5
+            + int(card.get("defense") or 0) * 2.3
+            + int(card.get("speed") or 0) * 2.8
+        )
+        rarity_bonus = {"普通": 0, "稀有": 45, "史诗": 115, "传说": 220}.get(str(card.get("rarity") or ""), 0)
+        tag_bonus = len(card.get("tags") or []) * 12
+        return base + growth * level + star * 38 + rarity_bonus + tag_bonus
+
+    def _equipment_fit_score(self, card: dict[str, Any], equipment: dict[str, Any]) -> float:
+        score = 0.0
+        scaled_main = float(self._scaled_equipment_value(equipment))
+        slot = str(equipment.get("slot") or "")
+        job = str(card.get("job") or "")
+        rarity_bonus = {"普通": 0, "稀有": 18, "史诗": 52, "传说": 110}.get(str(equipment.get("rarity") or ""), 0)
+        score += rarity_bonus + int(equipment.get("level") or 0) * 8
+
+        main_type = str(equipment.get("main_stat_type") or "")
+        score += self._stat_key_fit_weight(job, main_type) * scaled_main
+        for affix in equipment.get("affixes") or []:
+            value = float(affix.get("value") or 0)
+            if affix.get("kind") == "ratio":
+                value *= 100
+            score += self._stat_key_fit_weight(job, str(affix.get("key") or "")) * value * 0.72
+
+        if slot == "武器":
+            score += 24 if job in {"狂战", "速攻", "诡术"} else 8
+        elif slot == "护甲":
+            score += 24 if job in {"肉盾", "反击", "控场"} else 10
+        elif slot == "饰品":
+            score += 18 if job in {"速攻", "诡术", "控场"} else 10
+        return score
+
+    def _stat_key_fit_weight(self, job: str, key: str) -> float:
+        table = {
+            "狂战": {"atk_flat": 3.0, "crit_rate": 2.4, "ignore_def": 2.2, "spd_flat": 1.4, "hp_flat": 1.0, "def_flat": 0.8, "regen": 0.6},
+            "速攻": {"spd_flat": 3.0, "crit_rate": 2.5, "atk_flat": 2.2, "ignore_def": 1.8, "hp_flat": 0.7, "def_flat": 0.6, "regen": 0.5},
+            "控场": {"spd_flat": 2.5, "ignore_def": 1.9, "def_flat": 1.7, "regen": 1.5, "atk_flat": 1.3, "hp_flat": 1.2, "crit_rate": 1.0},
+            "肉盾": {"hp_flat": 3.0, "def_flat": 2.8, "regen": 2.2, "spd_flat": 0.8, "atk_flat": 0.7, "crit_rate": 0.5, "ignore_def": 0.4},
+            "反击": {"def_flat": 2.6, "hp_flat": 2.1, "crit_rate": 1.8, "ignore_def": 1.7, "atk_flat": 1.5, "regen": 1.2, "spd_flat": 0.9},
+            "诡术": {"spd_flat": 2.9, "crit_rate": 2.3, "ignore_def": 2.1, "atk_flat": 1.8, "regen": 0.9, "hp_flat": 0.7, "def_flat": 0.6},
+        }
+        return table.get(job, {}).get(key, 0.5)
 
     def _seed_for_battle(self, *parts: Any) -> int:
         raw = "::".join(str(part) for part in parts).encode("utf-8", errors="ignore")
@@ -1953,6 +2843,254 @@ class GroupArenaPlugin(Star):
             if pick <= cur:
                 return item
         return items[-1]
+
+    def _snapshot_player_metrics(self, group_id: str, user_id: str) -> dict[str, int]:
+        try:
+            player = self.storage.get_player(group_id, user_id)
+        except Exception:
+            return {
+                "gold": 0,
+                "scrap": 0,
+                "season_points": 0,
+                "capture_used": 0,
+                "explore_used": 0,
+                "tower_used": 0,
+                "boss_used": 0,
+                "challenge_used": 0,
+                "tower_floor": 1,
+                "tower_best_floor": 0,
+            }
+        return {
+            "gold": int(player.get("gold") or 0),
+            "scrap": int(player.get("scrap") or 0),
+            "season_points": int(player.get("season_points") or 0),
+            "capture_used": int(player.get("capture_used") or 0),
+            "explore_used": int(player.get("explore_used") or 0),
+            "tower_used": int(player.get("tower_used") or 0),
+            "boss_used": int(player.get("boss_used") or 0),
+            "challenge_used": int(player.get("challenge_used") or 0),
+            "tower_floor": int(player.get("tower_floor") or 1),
+            "tower_best_floor": int(player.get("tower_best_floor") or 0),
+        }
+
+    def _snapshot_collection_state(self, group_id: str, user_id: str) -> dict[str, Any]:
+        cards = self.storage.list_cards(group_id, user_id)
+        equipment = self.storage.list_equipment(group_id, user_id)
+        return {
+            "cards": [{"id": int(card["id"]), "name": str(card.get("source_name") or "")} for card in cards],
+            "equipment": [{"id": int(item["id"]), "name": str(item.get("name") or "")} for item in equipment],
+            "boss": self.storage.get_boss_state(group_id),
+        }
+
+    def _daily_batch_summary(
+        self,
+        *,
+        action_key: str,
+        command: str,
+        runs: int,
+        before: dict[str, int],
+        after: dict[str, int],
+        before_extra: dict[str, Any] | None = None,
+        after_extra: dict[str, Any] | None = None,
+    ) -> str:
+        if runs <= 0:
+            return f"今天的 /{command} 已经用完了，或者当前条件不满足，没继续执行。"
+
+        delta_gold = after.get("gold", 0) - before.get("gold", 0)
+        delta_scrap = after.get("scrap", 0) - before.get("scrap", 0)
+        delta_points = after.get("season_points", 0) - before.get("season_points", 0)
+        gains: list[str] = []
+        if delta_gold:
+            gains.append(f"金币{delta_gold:+d}")
+        if delta_scrap:
+            gains.append(f"零件{delta_scrap:+d}")
+        if delta_points:
+            gains.append(f"赛季分{delta_points:+d}")
+        if not gains:
+            gains.append("资源无变化")
+
+        details: list[str] = []
+        before_extra = before_extra or {}
+        after_extra = after_extra or {}
+        if action_key == "capture":
+            before_ids = {int(item["id"]) for item in before_extra.get("cards", [])}
+            new_cards = [item["name"] for item in after_extra.get("cards", []) if int(item["id"]) not in before_ids]
+            if new_cards:
+                details.append("新卡 " + "、".join(new_cards[:4]))
+        elif action_key == "explore":
+            before_ids = {int(item["id"]) for item in before_extra.get("equipment", [])}
+            new_items = [item["name"] for item in after_extra.get("equipment", []) if int(item["id"]) not in before_ids]
+            if new_items:
+                details.append("新装备 " + "、".join(new_items[:4]))
+        elif action_key == "tower":
+            floor_before = before.get("tower_floor", 1)
+            floor_after = after.get("tower_floor", floor_before)
+            best_after = after.get("tower_best_floor", floor_after)
+            details.append(f"塔层 F{floor_before} -> F{floor_after}")
+            details.append(f"历史最高 F{best_after}")
+        elif action_key == "boss":
+            boss = after_extra.get("boss") or {}
+            if boss:
+                details.append(f"{boss.get('boss_name', 'Boss')} P{int(boss.get('boss_phase') or 1)}")
+                details.append(f"剩余 {max(0, int(boss.get('current_hp') or 0))}/{max(1, int(boss.get('max_hp') or 1))}")
+
+        return f"已帮你把今天的 /{command} 跑了 {runs} 次，{'，'.join(gains)}。{'；'.join(details)}".rstrip("。；") + "。"
+
+    def _team_analysis_bundle(self, cards: list[dict[str, Any]], equipment: list[dict[str, Any]]) -> dict[str, Any]:
+        derived, _ = build_team_stats(cards, equipment)
+        bond_state = summarize_team_bonds(cards[0], cards[1:])[0] if cards else {"active": [], "near": []}
+        equipment_map = self._group_equipment_by_card(equipment)
+        gear_slots = sum(len(items) for items in equipment_map.values())
+        burst = sum(card.atk * 3.1 + card.speed * 1.7 + card.crit_rate * 120 + card.ignore_def_pct * 135 for card in derived)
+        sustain = sum(card.max_hp * 0.24 + card.defense * 2.7 + card.shield * 0.16 + card.regen_pct * 260 for card in derived)
+        control = sum((18 if card.passive_key == "controller" else 0) + (12 if card.passive_key == "trickster" else 0) for card in derived)
+        score = int(round(burst + sustain + control + len(bond_state.get("active", [])) * 48))
+        avg_speed = sum(card.speed for card in derived) / max(1, len(derived))
+        carry = max(derived, key=lambda card: card.atk * 2.6 + card.speed * 1.3 + card.max_hp * 0.08)
+        if len(bond_state.get("active", [])) >= 2:
+            style = "羁绊联动"
+        elif sustain > burst * 1.2:
+            style = "站场消耗"
+        elif avg_speed >= 88 or burst > sustain * 1.16:
+            style = "先手爆发"
+        else:
+            style = "均衡推进"
+        return {
+            "derived": derived,
+            "active_bonds": list(bond_state.get("active", [])),
+            "near_bonds": list(bond_state.get("near", [])),
+            "gear_slots": gear_slots,
+            "burst": burst,
+            "sustain": sustain,
+            "control": control,
+            "score": score,
+            "style": style,
+            "avg_speed": avg_speed,
+            "carry": carry,
+        }
+
+    def _team_strength_band(self, score: int) -> str:
+        if score >= 2350:
+            return "很能打"
+        if score >= 1850:
+            return "已经成型"
+        if score >= 1450:
+            return "能稳定上桌"
+        return "还在发育"
+
+    def _team_review_weakness_and_advice(self, bundle: dict[str, Any], team_size: int) -> tuple[str, str]:
+        if team_size < 3:
+            return "队伍还没满编", "先抓满 3 张能上场的卡"
+        if bundle["gear_slots"] < team_size * 2:
+            carry_name = bundle["carry"].source_name
+            return "装备覆盖还偏薄", f"优先给 {carry_name} 补满两件以上装备"
+        if not bundle["active_bonds"] and bundle["near_bonds"]:
+            bond = bundle["near_bonds"][0]["name"]
+            return "羁绊差最后一口气", f"围着 {bond} 去补标签或换人"
+        if bundle["avg_speed"] < 78:
+            return "先手偏慢，容易被抢节奏", "补速度饰品，或者把速攻/诡术卡顶到前排"
+        if bundle["sustain"] < bundle["burst"] * 0.78:
+            return "爆发够了，但站场有点薄", "给前排补护甲和生命词条"
+        carry_name = bundle["carry"].source_name
+        return "整体短板不大，更多是数值还差一点", f"继续训练 {carry_name}，顺手补星级"
+
+    def _analyze_team_review(self, event: AstrMessageEvent) -> str:
+        group_id = self._group_id(event)
+        player = self._ensure_player(event)
+        all_cards = self.storage.list_cards(group_id, player["user_id"])
+        if not all_cards:
+            return "你现在还没卡，先抓群友再让我锐评。"
+        team = self._get_team_cards(group_id, player["user_id"])
+        if not team:
+            return "你现在还没能上场的队伍，先抓群友。"
+        equipment = self._get_equipment_for_cards([card["id"] for card in team])
+        bundle = self._team_analysis_bundle(team, equipment)
+        high_rarity = sum(1 for card in all_cards if card["rarity"] in {"史诗", "传说"})
+        strengths: list[str] = []
+        if bundle["active_bonds"]:
+            strengths.append("成型羁绊 " + "、".join(bond["name"] for bond in bundle["active_bonds"][:2]))
+        strengths.append(f"{bundle['carry'].source_name} 这张主力卡压场能力最强")
+        weakness, advice = self._team_review_weakness_and_advice(bundle, len(team))
+        return (
+            f"你这套当前更像{bundle['style']}，纸面评分 {bundle['score']}，属于{self._team_strength_band(bundle['score'])}。"
+            f"亮点是{'，'.join(strengths[:2])}；短板是{weakness}。"
+            f"优先{advice}。另外你卡池里一共有 {len(all_cards)} 张卡，史诗以上 {high_rarity} 张。"
+        )
+
+    def _compare_reason_lines(self, mine: dict[str, Any], other: dict[str, Any]) -> list[str]:
+        reasons: list[str] = []
+        speed_gap = mine["avg_speed"] - other["avg_speed"]
+        if speed_gap >= 8:
+            reasons.append("你先手更稳")
+        elif speed_gap <= -8:
+            reasons.append("对面先手更容易抢到")
+        if len(mine["active_bonds"]) > len(other["active_bonds"]):
+            reasons.append("你的羁绊联动更完整")
+        elif len(mine["active_bonds"]) < len(other["active_bonds"]):
+            reasons.append("对面的羁绊更成型")
+        if mine["gear_slots"] >= other["gear_slots"] + 2:
+            reasons.append("你的装备覆盖更满")
+        elif other["gear_slots"] >= mine["gear_slots"] + 2:
+            reasons.append("对面的装备厚度更高")
+        if mine["burst"] > other["burst"] * 1.12:
+            reasons.append("你的爆发线更硬")
+        elif other["burst"] > mine["burst"] * 1.12:
+            reasons.append("对面的爆发更凶")
+        if mine["sustain"] > other["sustain"] * 1.15:
+            reasons.append("你更能站场")
+        elif other["sustain"] > mine["sustain"] * 1.15:
+            reasons.append("对面更能拖后期")
+        return reasons
+
+    def _analyze_team_compare(self, event: AstrMessageEvent, target_user_id: str) -> str:
+        group_id = self._group_id(event)
+        me = self._ensure_player(event)
+        my_team = self._get_team_cards(group_id, me["user_id"])
+        if not my_team:
+            return "你自己都还没队伍，先抓群友再来比。"
+
+        target_name = self._extract_target_name(event, target_user_id)
+        try:
+            other = self.storage.get_player(group_id, target_user_id)
+        except Exception:
+            other = self._ensure_player_by_id(group_id, target_user_id, target_name)
+        other_team = self._get_team_cards(group_id, target_user_id)
+        if not other_team:
+            return f"{other.get('nickname', target_name)} 现在还没能打的队伍，暂时比不了。"
+
+        my_equipment = self._get_equipment_for_cards([card["id"] for card in my_team])
+        other_equipment = self._get_equipment_for_cards([card["id"] for card in other_team])
+        mine = self._team_analysis_bundle(my_team, my_equipment)
+        rival = self._team_analysis_bundle(other_team, other_equipment)
+
+        wins = 0
+        losses = 0
+        draws = 0
+        base_seed = self._seed_for_battle(group_id, me["user_id"], target_user_id, "llm-compare")
+        for idx in range(5):
+            result = simulate_pvp_team(my_team, my_equipment, other_team, other_equipment, base_seed + idx * 7919)
+            winner = result.get("winner")
+            if winner == "left":
+                wins += 1
+            elif winner == "right":
+                losses += 1
+            else:
+                draws += 1
+
+        if wins >= losses + 2:
+            verdict = "你这套更强一点"
+        elif losses >= wins + 2:
+            verdict = f"{other.get('nickname', target_name)} 这套更强一点"
+        else:
+            verdict = "这俩队伍挺接近，真打起来更看先手和暴击"
+
+        reasons = self._compare_reason_lines(mine, rival)
+        reason_line = "，".join(reasons[:2]) if reasons else "双方都没有特别离谱的断层"
+        return (
+            f"按当前出战队来看，{verdict}。"
+            f"纸面评分你这边 {mine['score']}，对面 {rival['score']}；5 盘模拟你赢 {wins} 盘、输 {losses} 盘、平 {draws} 盘。"
+            f"关键差距在{reason_line}。"
+        )
 
     def _mission_progress(self, group_id: str, user_id: str, mission_key: str, amount: int = 1) -> None:
         return None
@@ -2497,25 +3635,50 @@ class GroupArenaPlugin(Star):
             return None
 
     def _extract_target_user_id(self, event: AstrMessageEvent) -> str:
+        sender_id = str(event.get_sender_id() or "")
+        targets: list[str] = []
         try:
             for part in event.get_messages() or []:
                 if str(getattr(part, "type", "") or "").lower().endswith("at"):
                     target = getattr(part, "qq", None) or getattr(part, "target", None) or getattr(part, "target_id", None)
                     if target:
-                        return str(target)
+                        targets.append(str(target))
         except Exception:
             pass
+        for target in reversed(targets):
+            if target and target != sender_id:
+                return target
+        if targets:
+            return targets[-1]
         text = str(getattr(event, "message_str", "") or "")
-        match = re.search(r"(\d{5,})", text)
-        return match.group(1) if match else ""
+        matches = re.findall(r"(\d{5,})", text)
+        for target in reversed(matches):
+            if target and target != sender_id:
+                return target
+        return matches[-1] if matches else ""
 
     def _extract_target_name(self, event: AstrMessageEvent, user_id: str) -> str:
+        picked = ""
         try:
             for part in event.get_messages() or []:
                 if str(getattr(part, "type", "") or "").lower().endswith("at"):
+                    target = getattr(part, "qq", None) or getattr(part, "target", None) or getattr(part, "target_id", None)
                     name = getattr(part, "name", None)
-                    if name:
+                    if target and str(target) == str(user_id) and name:
                         return self._safe_name(name)
+                    if name:
+                        picked = self._safe_name(name)
         except Exception:
             pass
+        if picked:
+            return picked
+        group_id = self._group_id(event)
+        if group_id:
+            try:
+                player = self.storage.get_player(group_id, str(user_id))
+                nickname = str(player.get("nickname") or "").strip()
+                if nickname:
+                    return self._safe_name(nickname)
+            except Exception:
+                pass
         return self._safe_name(user_id)

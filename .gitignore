@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+
+.idea/
+.claude/
+
+data/group_arena.db
+data/group_arena.db-shm
+data/group_arena.db-wal
+data/cmd_config.json
+data/renders/
+data/avatars/

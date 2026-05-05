@@ -1,0 +1,215 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Tower</title>
+  <style>
+    .tower-stage {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(320px, .95fr);
+      gap: 16px;
+      padding: 22px 34px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+
+    .tower-card {
+      min-height: 292px;
+      padding: 22px;
+      display: grid;
+      align-content: end;
+      background:
+        radial-gradient(circle at 68% 14%, rgba(240,105,255,.18), transparent 30%),
+        radial-gradient(circle at 24% 12%, rgba(117,231,255,.16), transparent 28%),
+        linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.025)),
+        rgba(5, 11, 22, .78);
+    }
+
+    .floor-mark {
+      color: var(--gold);
+      font-size: 70px;
+      line-height: .95;
+      font-weight: 900;
+      font-family: "Share Tech Mono", "Fira Code", Consolas, monospace;
+      text-shadow: 0 0 30px rgba(255,211,107,.28);
+    }
+
+    .tower-name {
+      margin: 8px 0 12px;
+      font-size: 40px;
+      line-height: 1.05;
+      font-weight: 900;
+      color: #f7fbff;
+    }
+
+    .tower-grid,
+    .reward-grid,
+    .fighter-grid {
+      display: grid;
+      gap: 10px;
+    }
+
+    .tower-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin-top: 16px;
+    }
+
+    .reward-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .tower-row {
+      padding: 12px 14px;
+      min-height: 76px;
+    }
+
+    .tower-row span {
+      display: block;
+      color: var(--dim);
+      font-family: "Share Tech Mono", "Fira Code", Consolas, monospace;
+      font-size: 12px;
+      letter-spacing: .08em;
+    }
+
+    .tower-row b {
+      display: block;
+      margin-top: 7px;
+      color: #fff8dc;
+      font-size: 22px;
+      line-height: 1.08;
+    }
+
+    .fighter {
+      display: grid;
+      grid-template-columns: 58px minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 0;
+      border-top: 1px solid rgba(255,255,255,.07);
+    }
+
+    .fighter:first-child { border-top: 0; }
+
+    .fighter .avatar {
+      width: 58px;
+      height: 58px;
+      border-radius: 8px;
+    }
+
+    .rounds {
+      display: grid;
+      gap: 10px;
+    }
+
+    .round {
+      padding: 13px 15px;
+    }
+
+    .event {
+      margin: 0 0 4px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.65;
+      word-break: break-word;
+    }
+
+    .result-wrap {
+      padding: 18px 34px 0;
+    }
+
+    .result-banner {
+      margin: 0;
+    }
+
+    @media (max-width: 920px) {
+      .tower-stage,
+      .tower-grid,
+      .reward-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script>
+    window.__ARENA_DATA__ = null;
+    const data = window.__ARENA_DATA__ || {};
+    const esc = (value) => String(value ?? "").replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
+    const short = (value, len = 14) => {
+      const text = String(value ?? "");
+      return text.length > len ? `${text.slice(0, len - 1)}…` : text;
+    };
+    const pct = Math.max(0, Math.min(100, Math.round((Number(data.tower?.hp || 0) / Math.max(1, Number(data.tower?.max_hp || 1))) * 100)));
+    const fighter = (item) => `
+      <article class="fighter">
+        <img class="avatar" src="${item.avatar || data.default_avatar || ""}" alt="">
+        <div>
+          <h3 class="name">${esc(short(item.name || "未知斗士", 14))}</h3>
+          <div class="meta">${esc(item.rarity || "")} / ${esc(item.job || "")}</div>
+        </div>
+        <div class="small">HP ${esc(item.hp || 0)}</div>
+      </article>
+    `;
+    const reward = (item) => `<article class="tower-row hud-panel"><span>${esc(item.label)}</span><b>${esc(item.value)}</b></article>`;
+    const allRounds = data.battle?.rounds || [];
+    const shownRounds = allRounds.length > 7
+      ? [...allRounds.slice(0, 4), { skip: true, count: allRounds.length - 6 }, ...allRounds.slice(-2)]
+      : allRounds;
+    const rounds = shownRounds.map((round, index) => round.skip ? `
+      <article class="round">
+        <div class="meta" style="margin-bottom:8px;color:var(--gold);font-family:'Share Tech Mono','Fira Code',Consolas,monospace;">...</div>
+        <p class="event">中间 ${esc(round.count || 0)} 回合已压缩，塔内电压继续升高，直到一边撑不住。</p>
+      </article>
+    ` : `
+      <article class="round">
+        <div class="meta" style="margin-bottom:8px;color:var(--gold);font-family:'Share Tech Mono','Fira Code',Consolas,monospace;">ROUND ${esc(round.round || index + 1)}</div>
+        ${(round.events || []).slice(0, 4).map((event) => `<p class="event">${esc(event)}</p>`).join("")}
+      </article>
+    `).join("");
+    if (data.background) {
+      document.body.style.backgroundImage = `linear-gradient(180deg, rgba(2,6,13,.52), rgba(2,6,13,.94)), url(${data.background})`;
+    }
+    document.getElementById("app").innerHTML = `
+      <section class="shell">
+        <header class="hero" style="${data.background ? `background-image:linear-gradient(180deg, rgba(2,6,13,.20), rgba(2,6,13,.86)), url(${data.background})` : ""}">
+          <div class="chrome-row"><span class="chrome-dot"></span><span class="eyebrow">GROUP ARENA / TOWER RAID / ${esc(allRounds.length || 0)} ROUNDS</span></div>
+          <h1 class="title">${esc(data.title || "闯塔战报")}</h1>
+          <div class="line">${esc(data.headline || "")}</div>
+        </header>
+        ${data.result ? `
+        <section class="result-wrap">
+          <div class="result-banner result-tone-${esc(data.result.tone || "neutral")} hud-panel">
+            <div class="result-kicker">${esc(data.result.kicker || "")}</div>
+            <div class="result-value">${esc(data.result.value || "")}</div>
+            ${data.result.note ? `<div class="result-note">${esc(data.result.note)}</div>` : ""}
+            ${(data.result.chips || []).length ? `<div class="result-chip-row">${(data.result.chips || []).map((chip) => `<span class="result-chip"><strong>${esc(chip.label || "")}</strong><b>${esc(chip.value || "")}</b></span>`).join("")}</div>` : ""}
+          </div>
+        </section>` : ""}
+        <div class="tower-stage">
+          <section class="tower-card hud-panel">
+            <div class="eyebrow">${esc(data.tower?.stage || "TOWER STAGE")}</div>
+            <div class="floor-mark">F${esc(data.tower?.floor || 1)}</div>
+            <h2 class="tower-name">${esc(data.tower?.name || "未知高塔")}</h2>
+            <div class="progress"><div style="width:${pct}%"></div></div>
+            <div class="tower-grid">
+              <div class="metric"><span>HP</span><b>${esc(data.tower?.hp || 0)}</b></div>
+              <div class="metric"><span>ATK</span><b>${esc(data.tower?.attack || 0)}</b></div>
+              <div class="metric"><span>DEF</span><b>${esc(data.tower?.defense || 0)}</b></div>
+            </div>
+          </section>
+          <section class="hud-panel">
+            <h2 class="section-title">出战队伍</h2>
+            <div class="fighter-grid">${(data.cards || []).slice(0, 3).map(fighter).join("") || `<div class="empty">暂无出战单位。</div>`}</div>
+          </section>
+        </div>
+        <section class="section">
+          <h2 class="section-title">结算</h2>
+          <div class="reward-grid">${(data.rows || []).map(reward).join("")}</div>
+          <div class="line">${esc(data.footer || "")}</div>
+        </section>
+        ${rounds ? `<section class="section"><h2 class="section-title">战斗回放</h2><div class="rounds">${rounds}</div></section>` : ""}
+      </section>
+    `;
+  </script>
+</body>
+</html>
